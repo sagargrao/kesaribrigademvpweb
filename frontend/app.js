@@ -6,8 +6,8 @@
 "use strict";
 
 /* ── Config ── */
-const API_URL = window.location.hostname === "localhost"
-  ? "http://localhost:5000/api"
+const API_URL = (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1" || window.location.hostname === "::1")
+  ? "http://127.0.0.1:5000/api"
   : `${window.location.origin}/api`;
 
 /* ── State ── */
