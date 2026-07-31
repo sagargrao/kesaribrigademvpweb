@@ -4,7 +4,9 @@
    Completely separate from public frontend app.js
 ===================================================== */
 
-const API = window.location.hostname === "localhost" ? "http://localhost:5000/api" : `${window.location.origin}/api`;
+const API = (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+  ? "http://127.0.0.1:5000/api"
+  : `${window.location.origin}/api`;
 
 // Admin roles that are allowed to access this panel
 const ADMIN_ROLES = ["Super Admin","Festival Admin","Finance Admin","Media Admin","Volunteer Coordinator","Committee"];
