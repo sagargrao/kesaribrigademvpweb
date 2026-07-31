@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kesari Brigade - Official Community Portal</title>
+  <meta name="description" content="Official community portal for Kesari Brigade. Service, Culture, and Unity.">
+  <meta name="theme-color" content="#FF4F00">
+  <meta name="robots" content="index, follow">
+  <link rel="icon" href="/assets/image.png" type="image/png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/assets/image.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@500;700;800&family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+  <!-- Hidden Admin Access Letter "A" — blends into corner, only developers/admins know -->
+  <a href="/admin" id="hiddenAdminLink" title="" aria-hidden="true" tabindex="-1">A</a>
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="loading-overlay" aria-hidden="true">
+    <div class="loading-card glass-card border-gold">
+      <div class="spinner"></div>
+      <p data-i18n="common.loadingState">Loading...</p>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Language Selection Overlay -->
+  <div id="languageSelectionOverlay" class="language-selection-overlay">
+    <div class="language-selection-card glass-card border-gold">
+      <h2 data-i18n="language.title">Choose Your Language</h2>
+      <p data-i18n="language.subtitle">Select your preferred language to continue</p>
+      <div class="language-option-grid">
+        <button type="button" class="btn btn-primary btn-full language-choice-btn" data-lang="kn">
+          <span>🇮🇳</span> <span data-i18n="language.kn">ಕನ್ನಡ</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-full language-choice-btn" data-lang="en">
+          <span>🇬🇧</span> <span data-i18n="language.en">English</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Splash Screen -->
+  <div id="splashScreen" class="splash-screen" aria-hidden="true">
+    <div class="splash-logo-wrap">
+      <img src="/assets/image.png" alt="Kesari Brigade logo" class="splash-logo">
+      <div class="splash-tag" data-i18n="common.brand">Kesari Brigade</div>
+    </div>
+  </div>
+
+  <!-- Particle Canvas -->
+  <canvas id="particleCanvas"></canvas>
+
+  <!-- ===== HEADER ===== -->
+  <header id="mainHeader">
+    <div class="nav-container">
+      <a href="#" class="logo-area" onclick="navigateTo('home'); return false;">
+        <img src="/assets/image.png" alt="Kesari Brigade logo" class="logo-image" id="navLogoImg">
+        <span class="logo-text" id="navLogoText" data-i18n="common.brand">Kesari Brigade</span>
+      </a>
+      <div class="nav-lang-switcher" id="navLanguageSwitcher">
+        <button class="lang-switcher-btn" data-lang="kn">🌐 ಕನ್ನಡ</button>
+        <span class="lang-divider">|</span>
+        <button class="lang-switcher-btn" data-lang="en">English</button>
+      </div>
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle Navigation">
+        <i class="bi bi-list"></i>
+      </button>
+      <nav class="nav-menu" id="navMenu">
+        <a href="#home"       class="nav-link active" onclick="navigateTo('home')"       data-i18n="nav.home">Home</a>
+        <a href="#about"      class="nav-link"        onclick="navigateTo('about')"      data-i18n="nav.about">About</a>
+        <a href="#festivals"  class="nav-link"        onclick="navigateTo('festivals')"  data-i18n="nav.festivals">Festivals</a>
+        <a href="#gallery"    class="nav-link"        onclick="navigateTo('gallery')"    data-i18n="nav.gallery">Gallery</a>
+        <a href="#news"       class="nav-link"        onclick="navigateTo('news')"       data-i18n="nav.news">News</a>
+        <a href="#donation"   class="nav-link"        onclick="navigateTo('donation')"   data-i18n="nav.donation">Donation</a>
+        <a href="#feedback"   class="nav-link"        onclick="navigateTo('feedback')"   data-i18n="nav.feedback">Feedback</a>
+        <a href="#contact"    class="nav-link"        onclick="navigateTo('contact')"    data-i18n="nav.contact">Contact</a>
+        <span id="authNavWrapper">
+          <a href="#home-login-section" class="nav-btn" onclick="scrollToSection('home-login-section')">
+            <i class="bi bi-box-arrow-in-right"></i> <span data-i18n="nav.login">Login</span>
+          </a>
+        </span>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ===== MAIN APP CONTENT ===== -->
+  <main id="appContent">
+
+    <!-- ==================== HOME VIEW ==================== -->
+    <section id="view-home" class="app-view active">
+
+      <!-- HERO SECTION -->
+      <section class="hero-section">
+        <div class="hero-banner-overlay" id="heroBanner"></div>
+        <div class="hero-visual-elements">
+          <div class="saffron-flag left-flag"><i class="bi bi-flag-fill"></i></div>
+          <div class="saffron-flag right-flag"><i class="bi bi-flag-fill"></i></div>
+          <div class="temple-bell left-bell" onclick="ringBell()"><span class="bell-icon">🔔</span></div>
+          <div class="temple-bell right-bell" onclick="ringBell()"><span class="bell-icon">🔔</span></div>
+        </div>
+        <div class="hero-content">
+          <div class="mandala-backdrop"></div>
+          <h1 class="hero-title" id="heroTitle" data-i18n="common.brand">Kesari Brigade</h1>
+          <p class="hero-subtitle" id="heroSubtitle" data-i18n="hero.subtitle">Official Community Portal</p>
+          <div class="divider-gold">⚜️</div>
+          <p class="hero-tagline" id="heroTagline" data-i18n="hero.tagline">"Service • Culture • Unity"</p>
+          <div class="hero-buttons">
+            <button class="btn btn-primary" onclick="navigateTo('festivals')" data-i18n="hero.discover">Explore Festivals</button>
+            <button class="btn btn-secondary" onclick="scrollToSection('home-login-section')" data-i18n="hero.member">Become Member</button>
+          </div>
+          <div class="hero-quick-stats">
+            <div class="q-stat" onclick="navigateTo('news')">
+              <i class="bi bi-bell-fill glow-pulse"></i>
+              <span data-i18n="common.latestAnnouncements">Latest Updates</span>
+            </div>
+            <div class="q-stat" onclick="navigateTo('gallery')">
+              <i class="bi bi-images"></i>
+              <span data-i18n="nav.gallery">Gallery</span>
+            </div>
+          </div>
+        </div>
+        <div class="scroll-indicator" onclick="scrollToSection('home-upcoming')">
+          <span data-i18n="common.scrollDown">Scroll Down</span>
+          <div class="mouse-icon"><div class="wheel"></div></div>
+        </div>
+      </section>
+
+      <!-- UPCOMING FESTIVAL BRIEF -->
+      <section id="home-upcoming" class="content-section">
+        <div class="section-header">
+          <h2 data-i18n="common.upcomingEvents">Upcoming Grand Celebration</h2>
+          <div class="mandala-divider"></div>
+        </div>
+        <div id="upcoming-festival-card-container">
+          <div class="glass-card festival-brief-card loading-skeleton"><p>Loading upcoming celebrations...</p></div>
+        </div>
+      </section>
+
+      <!-- LATEST NEWS ANNOUNCEMENT -->
+      <section class="content-section alternate-bg">
+        <div class="section-header">
+          <h2 data-i18n="common.latestAnnouncements">Latest Announcement</h2>
+          <div class="mandala-divider"></div>
+        </div>
+        <div class="container">
+          <div id="latest-announcement-container" class="announcement-spotlight"></div>
+        </div>
+      </section>
+
+      <!-- ABOUT BRIGADE -->
+      <section class="content-section">
+        <div class="container grid-2">
+          <div class="about-text">
+            <h2 class="cinzel-title" id="homeAboutTitle" data-i18n="common.aboutTitle">About Kesari Brigade</h2>
+            <div class="divider-left"></div>
+            <p id="homeAboutPara1" data-i18n="common.aboutPara1">Kesari Brigade is a dedicated socio-cultural youth organization.</p>
+            <p id="homeAboutPara2" data-i18n="common.aboutPara2">From organising grand traditional festivals to arranging emergency relief.</p>
+            <button class="btn btn-primary" onclick="navigateTo('about')" data-i18n="common.learnMore">Learn More About Us</button>
+          </div>
+          <div class="about-image-wrapper">
+            <div class="ornamental-frame">
+              <div class="inner-image-mock">🚩</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STATISTICS BAR -->
+      <section class="statistics-bar">
+        <div class="container grid-4">
+          <div class="stat-box"><h3 id="stat-members">0</h3><p data-i18n="common.approvedMembers">Approved Members</p></div>
+          <div class="stat-box"><h3 id="stat-volunteers">0</h3><p data-i18n="common.volunteersRegistered">Volunteers Registered</p></div>
+          <div class="stat-box"><h3 id="stat-festivals">0</h3><p data-i18n="common.festivalsOrganized">Festivals Organized</p></div>
+          <div class="stat-box"><h3 id="stat-donations">₹0</h3><p data-i18n="common.totalChandaCollected">Total Chanda Collected</p></div>
+        </div>
+      </section>
+
+      <!-- GALLERY PREVIEW -->
+      <section class="content-section">
+        <div class="section-header">
+          <h2 data-i18n="common.recentFestivalHighlights">Recent Festival Highlights</h2>
+          <div class="mandala-divider"></div>
+        </div>
+        <div class="container">
+          <div class="gallery-compact-grid" id="home-gallery-grid"></div>
+          <div class="center-btn">
+            <button class="btn btn-secondary" onclick="navigateTo('gallery')" data-i18n="common.viewEntireGallery">View Entire Gallery</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- DONATION TARGET PROGRESS -->
+      <section class="content-section alternate-bg">
+        <div class="container max-700 glass-card text-center text-glow border-gold">
+          <h3 data-i18n="common.donationTracker">Annual Welfare Donation Tracker</h3>
+          <p data-i18n="common.donationTrackerText">Support our environmental drives, emergency medical funds, and cultural programs.</p>
+          <div class="progress-bar-container">
+            <div class="progress-bar" id="welfare-progress" style="width:0%"></div>
+          </div>
+          <div class="progress-labels">
+            <span id="welfare-collected">Collected: ₹0</span>
+            <span id="welfare-target">Target: ₹0</span>
+          </div>
+          <button class="btn btn-primary" onclick="navigateTo('donation')" style="margin-top:15px;" data-i18n="common.contributeNow">Contribute Now</button>
+        </div>
+      </section>
+
+      <!-- TESTIMONIALS -->
+      <section class="content-section">
+        <div class="section-header">
+          <h2 data-i18n="common.voiceOfCommunity">Voice of the Community</h2>
+          <div class="mandala-divider"></div>
+        </div>
+        <div class="container">
+          <div class="testimonials-slider" id="testimonials-container"></div>
+        </div>
+      </section>
+
+      <!-- SPONSORS & PATRONS -->
+      <section class="content-section alternate-bg">
+        <div class="section-header">
+          <h2 data-i18n="common.sponsors">Sponsors &amp; Patrons</h2>
+          <div class="mandala-divider"></div>
+        </div>
+        <div class="container">
+          <div class="sponsors-grid" id="sponsors-container"></div>
+        </div>
+      </section>
+
+      <!-- COMMITTEE MEMBERS -->
+      <section class="content-section">
+        <div class="section-header">
+          <h2>Our Committee</h2>
+          <div class="mandala-divider"></div>
+        </div>
+        <div class="container">
+          <div class="grid-3 committee-grid" id="home-committee-container"></div>
+        </div>
+      </section>
+
+      <!-- VOLUNTEER CTA -->
+      <section class="cta-banner">
+        <div class="cta-overlay"></div>
+        <div class="cta-content text-center">
+          <h2 data-i18n="common.answerTheCall">Answer the Call of Service</h2>
+          <p data-i18n="common.volunteerCallText">Join the Kesari Brigade volunteer force and lead organizing groups.</p>
+          <button class="btn btn-gold" onclick="openVolunteerModal()" data-i18n="common.applyAsVolunteer">Apply as Volunteer</button>
+        </div>
+      </section>
+
+      <!-- ========================================================
+           LOGIN / BECOME MEMBER — Directly on Home Page (per spec)
+           ======================================================== -->
+      <section id="home-login-section" class="content-section alternate-bg">
+        <div class="section-header">
+          <h2>Member Login &amp; Registration</h2>
+          <div class="mandala-divider"></div>
+        </div>
+        <div class="container">
+          <div class="auth-dual-grid">
+
+            <!-- LOGIN CARD -->
+            <div class="glass-card page-card border-gold">
+              <h3 class="gold-subtitle text-center"><i class="bi bi-box-arrow-in-right"></i> Member Login</h3>
+              <form id="homeLoginForm" onsubmit="handleHomeLogin(event)">
+                <div class="form-group">
+                  <label for="home-login-phone">Phone Number <span class="required">*</span></label>
+                  <input type="tel" id="home-login-phone" required class="form-input" placeholder="10-digit mobile number" maxlength="10">
+                </div>
+                <div class="form-group">
+                  <label for="home-login-password">Password <span class="required">*</span></label>
+                  <input type="password" id="home-login-password" required class="form-input" placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn btn-primary btn-full" data-i18n="login.access">Access Member Area</button>
+              </form>
+            </div>
+
+            <!-- REGISTER CARD — Name + Mobile only (per spec) -->
+            <div class="glass-card page-card border-gold">
+              <h3 class="gold-subtitle text-center"><i class="bi bi-person-plus-fill"></i> Become a Member</h3>
+              <p class="small text-center" style="margin-bottom:15px;opacity:.7">Register with just your name and mobile number. Member ID is auto-generated.</p>
+              <form id="homeRegisterForm" onsubmit="handleHomeRegister(event)">
+                <div class="form-group">
+                  <label for="home-reg-name">Full Name <span class="required">*</span></label>
+                  <input type="text" id="home-reg-name" required class="form-input" placeholder="Enter your full name">
+                </div>
+                <div class="form-group">
+                  <label for="home-reg-phone">Mobile Number <span class="required">*</span></label>
+                  <input type="tel" id="home-reg-phone" required class="form-input" placeholder="10-digit mobile number" maxlength="10">
+                </div>
+                <div class="form-group">
+                  <label for="home-reg-password">Set Password <span class="required">*</span></label>
+                  <input type="password" id="home-reg-password" required class="form-input" placeholder="Min 4 characters" minlength="4">
+                </div>
+                <div class="form-group checkbox-group">
+                  <input type="checkbox" id="home-reg-terms" required>
+                  <label for="home-reg-terms">I pledge to serve the community and uphold the values of Kesari Brigade.</label>
+                </div>
+                <button type="submit" class="btn btn-gold btn-full">Get Member ID <i class="bi bi-arrow-right"></i></button>
+              </form>
+              <p class="small text-center" style="margin-top:12px;opacity:.6">Your Member ID (KBMVP-2026-XXXXXX) will be assigned after admin approval.</p>
+            </div>
+
+          </div>
+
+          <!-- Logged-in Member Quick Card (shown after login) -->
+          <div id="home-member-card" style="display:none;margin-top:30px;">
+            <div class="glass-card border-gold text-center" style="padding:25px;max-width:500px;margin:0 auto;">
+              <div class="id-card-top-bar" style="justify-content:center;gap:10px;margin-bottom:15px;">
+                <img src="/assets/image.png" alt="Logo" style="width:35px;height:35px;border-radius:50%;">
+                <strong>KESARI BRIGADE MEMBER</strong>
+              </div>
+              <div id="hm-photo" style="width:70px;height:70px;border-radius:50%;background:#333;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-size:1.8rem;border:2px solid gold;">👤</div>
+              <h3 id="hm-name" style="color:gold;margin-bottom:5px;">—</h3>
+              <p style="font-size:.85rem;opacity:.7">Member ID: <strong id="hm-member-id" style="color:#FF6B00;">Pending Approval</strong></p>
+              <p style="font-size:.85rem;opacity:.7">Phone: <span id="hm-phone">—</span></p>
+              <div style="display:flex;gap:10px;justify-content:center;margin-top:15px;flex-wrap:wrap;">
+                <button class="btn btn-secondary btn-small" onclick="navigateTo('dashboard')"><i class="bi bi-person-badge"></i> My Dashboard</button>
+                <button class="btn btn-secondary btn-small" onclick="navigateTo('donation')"><i class="bi bi-currency-rupee"></i> Donate</button>
+                <button class="btn btn-secondary btn-small" onclick="openVolunteerModal()"><i class="bi bi-heart-pulse"></i> Volunteer</button>
+                <button class="btn btn-small" style="background:rgba(255,50,50,.2);color:#ff6b6b;border:1px solid #ff6b6b;" onclick="logoutUser()"><i class="bi bi-box-arrow-right"></i> Logout</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </section>
+    <!-- ==================== END HOME VIEW ==================== -->
+
+    <!-- ==================== ABOUT VIEW ==================== -->
+    <section id="view-about" class="app-view">
+      <div class="container">
+        <div class="about-hero text-center">
+          <h1 class="cinzel-title">Our Sacred Mission</h1>
+          <p class="subtitle">Service • Culture • Unity</p>
+          <div class="mandala-divider"></div>
+        </div>
+        <div class="glass-card page-card border-gold">
+          <h2>Who We Are</h2>
+          <p id="about-para1">Kesari Brigade MVP is an organization built to empower Hindu youth with a sense of social responsibility, cultural awareness, and disciplined service.</p>
+          <p id="about-para2">We believe that true devotion (Bhakti) is manifested through social service (Sewa).</p>
+          <h3 class="gold-subtitle">Our Core Pillars</h3>
+          <div class="grid-3 pillars-grid">
+            <div class="pillar-card text-center"><div class="pillar-icon">🚩</div><h4>Sewa (Service)</h4><p>Blood donation programs, distributing prasada to thousands, emergency cleanliness campaigns.</p></div>
+            <div class="pillar-card text-center"><div class="pillar-icon">⚜️</div><h4>Sanskriti (Culture)</h4><p>Restoring and celebrating historical Indian festivals in their traditional, cinematic grandeur.</p></div>
+            <div class="pillar-card text-center"><div class="pillar-icon">🤝</div><h4>Sangathan (Unity)</h4><p>Fostering discipline, brotherhood, and community development among the youth.</p></div>
+          </div>
+          <h2 class="margin-top-large">The Kesari Committee</h2>
+          <p class="text-center">Leading our brigade towards systematic welfare and structured initiatives.</p>
+          <div class="grid-3 committee-grid" id="about-committee-container">
+            <div class="pillar-card text-center"><div class="pillar-icon">⏳</div><p>Loading committee...</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FESTIVALS VIEW ==================== -->
+    <section id="view-festivals" class="app-view">
+      <div class="container">
+        <div class="text-center">
+          <h1 class="cinzel-title">Religious &amp; Social Festivals</h1>
+          <p class="subtitle">Join our grand programs, events, and seva drives</p>
+          <div class="mandala-divider"></div>
+        </div>
+        <div class="gallery-filters" style="margin-bottom:30px;">
+          <button class="filter-btn active" onclick="filterFestivals('all')">All Events</button>
+          <button class="filter-btn" onclick="filterFestivals('cultural')">Cultural &amp; Religious</button>
+          <button class="filter-btn" onclick="filterFestivals('social')">Social &amp; Sewa</button>
+        </div>
+        <div class="grid-3" id="festivals-cards-grid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== FESTIVAL DETAIL VIEW ==================== -->
+    <section id="view-festival-detail" class="app-view">
+      <div class="festival-banner-jumbo" id="f-detail-banner">
+        <div class="f-banner-overlay"></div>
+        <button class="btn btn-secondary back-btn" onclick="navigateTo('festivals')"><i class="bi bi-arrow-left"></i> Back</button>
+        <div class="f-banner-content text-center">
+          <h1 id="f-detail-title" class="cinzel-title">Festival Title</h1>
+          <div class="countdown-clock" id="f-detail-countdown"></div>
+        </div>
+      </div>
+      <div class="container">
+        <div class="grid-3-2">
+          <div class="left-col-fest flex-col gap-20">
+            <div class="glass-card page-card border-gold"><h3>History &amp; Heritage</h3><div class="divider-left"></div><p id="f-detail-history">Loading...</p></div>
+            <div class="glass-card page-card border-gold"><h3>Significance &amp; Sewa</h3><div class="divider-left"></div><p id="f-detail-importance">Loading...</p></div>
+            <div class="glass-card page-card border-gold"><h3>Daily Schedule Timeline</h3><div class="divider-left"></div><div class="timeline" id="f-detail-schedule"></div></div>
+            <div class="glass-card page-card border-gold"><h3>Festival Videos</h3><div class="divider-left"></div><div class="video-grid" id="f-detail-videos"></div></div>
+          </div>
+          <div class="right-col-fest flex-col gap-20">
+            <div class="glass-card live-updates-box border-glow">
+              <div class="live-header">
+                <h3><span class="pulse-dot"></span> Live Festival Alerts</h3>
+                <button class="btn btn-small btn-gold" onclick="pollLiveUpdates()">Refresh</button>
+              </div>
+              <div class="live-scroll-feed" id="f-detail-live-updates"></div>
+              <div id="admin-live-post-zone" style="display:none;padding-top:15px;border-top:1px solid rgba(255,215,0,0.2);">
+                <input type="text" id="admin-live-input" placeholder="Type new live update..." class="form-input">
+                <button class="btn btn-primary btn-full" style="margin-top:5px;" onclick="submitAdminLiveUpdate()">Post Live Update</button>
+              </div>
+            </div>
+            <div class="glass-card page-card border-gold text-center">
+              <h3>Festival Donation Tracker</h3>
+              <div class="progress-bar-container"><div class="progress-bar" id="f-detail-progress-bar" style="width:0%"></div></div>
+              <div class="progress-labels"><span id="f-detail-collected">₹0</span><span id="f-detail-target">₹0</span></div>
+              <button class="btn btn-primary btn-full" style="margin-top:10px;" onclick="initiateFestivalDonation()">Donate to Festival</button>
+            </div>
+            <div class="glass-card page-card border-gold">
+              <h3>Volunteers</h3>
+              <div class="volunteers-stack" id="f-detail-volunteers"></div>
+              <button class="btn btn-secondary btn-full" style="margin-top:10px;" onclick="openVolunteerModal()">Apply as Volunteer</button>
+            </div>
+            <div class="glass-card page-card border-gold">
+              <h3>Event Venue</h3>
+              <div class="map-placeholder"><iframe id="f-detail-map" src="" width="100%" height="200" style="border:0;" allowfullscreen="" loading="lazy"></iframe></div>
+              <p id="f-detail-address" style="margin-top:10px;font-size:.9rem;"><i class="bi bi-geo-alt-fill text-gold"></i> Location</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== GALLERY VIEW ==================== -->
+    <section id="view-gallery" class="app-view">
+      <div class="container">
+        <div class="text-center"><h1 class="cinzel-title">Brigade Media Gallery</h1><p class="subtitle">Relive the spiritual celebrations and social work</p><div class="mandala-divider"></div></div>
+        <div class="gallery-filters">
+          <button class="filter-btn active" onclick="filterGallery('all')">All Medias</button>
+          <button class="filter-btn" onclick="filterGallery('Photos')">Photos</button>
+          <button class="filter-btn" onclick="filterGallery('Videos')">Videos</button>
+          <button class="filter-btn" onclick="filterGallery('Drone')">Drone</button>
+          <button class="filter-btn" onclick="filterGallery('Decoration')">Decoration</button>
+          <button class="filter-btn" onclick="filterGallery('Procession')">Procession</button>
+        </div>
+        <div class="masonry-grid" id="gallery-masonry"></div>
+      </div>
+    </section>
+
+    <!-- ==================== NEWS VIEW ==================== -->
+    <section id="view-news" class="app-view">
+      <div class="container">
+        <div class="text-center"><h1 class="cinzel-title">News &amp; Announcements</h1><p class="subtitle">Latest updates from our committee and media teams</p><div class="mandala-divider"></div></div>
+        <div class="news-toolbar max-700">
+          <div class="search-box">
+            <input type="text" id="news-search-input" placeholder="Search announcements..." class="form-input">
+            <button class="btn btn-primary" onclick="searchNews()"><i class="bi bi-search"></i></button>
+          </div>
+          <select id="news-category-filter" class="form-input" onchange="filterNewsCategory()">
+            <option value="">All Categories</option>
+            <option value="Announcement">Announcement</option>
+            <option value="Event">Event</option>
+            <option value="Press Release">Press Release</option>
+            <option value="Emergency Alert">Emergency Alert</option>
+          </select>
+        </div>
+        <div class="news-list-container max-900" id="news-cards-list"></div>
+      </div>
+    </section>
+
+    <!-- ==================== DONATION VIEW ==================== -->
+    <section id="view-donation" class="app-view">
+      <div class="container max-700">
+        <div class="text-center"><h1 class="cinzel-title">Contribution Portal</h1><p class="subtitle">Welfare donations, festival funds, and collector chanda entries</p><div class="mandala-divider"></div></div>
+        <div class="glass-card page-card border-gold">
+          <!-- Donation Settings Info (dynamic from CMS) -->
+          <div id="donation-info-bar" class="donation-info-bar" style="margin-bottom:20px;padding:15px;background:rgba(255,107,0,.1);border-radius:10px;border:1px solid rgba(255,107,0,.3);display:none;">
+            <p style="margin:0;font-size:.9rem;"><i class="bi bi-qr-code text-gold"></i> UPI ID: <strong id="donation-upi-id">—</strong></p>
+            <div id="donation-qr-img" style="margin-top:10px;text-align:center;"></div>
+          </div>
+          <div class="donation-toggle-toolbar" style="margin-bottom:25px;display:flex;justify-content:center;gap:10px;">
+            <button class="btn btn-gold btn-tab active" id="btn-don-public" onclick="switchDonationTab('public')">General Donation</button>
+            <button class="btn btn-secondary btn-tab" id="btn-don-collector" onclick="switchDonationTab('collector')" style="display:none;">Chanda Entry (Collector)</button>
+          </div>
+          <!-- PUBLIC DONATION FORM -->
+          <div id="donation-public-zone">
+            <form id="publicDonationForm" onsubmit="handlePublicDonation(event)">
+              <h3 class="gold-subtitle text-center">Contribute Online</h3>
+              <div class="grid-2">
+                <div class="form-group"><label for="don-name">Donor Name <span class="required">*</span></label><input type="text" id="don-name" required class="form-input" placeholder="Name or Organization"></div>
+                <div class="form-group"><label for="don-phone">Phone Number <span class="required">*</span></label><input type="tel" id="don-phone" required class="form-input" placeholder="10-digit mobile"></div>
+              </div>
+              <div class="grid-2">
+                <div class="form-group"><label for="don-amount">Amount (INR) <span class="required">*</span></label><input type="number" id="don-amount" required min="10" class="form-input" placeholder="₹ Amount"></div>
+                <div class="form-group"><label for="don-festival">Linked Festival Fund</label><select id="don-festival" class="form-input"><option value="">Welfare General Fund</option></select></div>
+              </div>
+              <!-- Suggested Amounts -->
+              <div id="suggested-amounts" class="suggested-amounts" style="margin-bottom:15px;"></div>
+              <div class="form-group"><label for="don-mode">Payment Route <span class="required">*</span></label>
+                <select id="don-mode" required class="form-input" onchange="toggleTxnId(this.value)">
+                  <option value="UPI">UPI (GPay / PhonePe / BHIM)</option>
+                  <option value="Bank Transfer">Bank Transfer (IMPS/NEFT)</option>
+                </select>
+              </div>
+              <div class="upi-qr-block text-center" id="upi-qr-block">
+                <p>Generate UPI QR Code for instant scan and pay:</p>
+                <button type="button" class="btn btn-secondary" onclick="generateUPIQRCode()">Generate QR &amp; Intent</button>
+                <div id="upi-qrcode-img" style="margin-top:15px;"></div>
+                <p class="small text-gold" style="margin-top:10px;">Send payment to: <strong id="upi-display-id">kesaribrigade@upi</strong></p>
+              </div>
+              <div class="form-group" id="txn-id-group"><label for="don-txnid">Transaction ID (UTR) <span class="required">*</span></label><input type="text" id="don-txnid" required class="form-input" placeholder="Enter UTR/Txn reference number"></div>
+              <div class="form-group"><label for="don-remarks">Special Comments</label><input type="text" id="don-remarks" class="form-input" placeholder="Family details, prayers, etc."></div>
+              <div class="form-group checkbox-group text-center"><input type="checkbox" id="don-consent" checked><label for="don-consent">I consent to list my contribution on the public honors board</label></div>
+              <button type="submit" class="btn btn-primary btn-full">Log Online Contribution</button>
+            </form>
+          </div>
+          <!-- COLLECTOR CHANDA FORM -->
+          <div id="donation-collector-zone" style="display:none;">
+            <form id="collectorChandaForm" onsubmit="handleCollectorChanda(event)">
+              <h3 class="gold-subtitle text-center">Collector Cash Chanda Collection</h3>
+              <div class="grid-2">
+                <div class="form-group"><label for="chanda-name">Donor Name <span class="required">*</span></label><input type="text" id="chanda-name" required class="form-input" placeholder="Donor's Full Name"></div>
+                <div class="form-group"><label for="chanda-phone">Phone <span class="required">*</span></label><input type="tel" id="chanda-phone" required class="form-input" placeholder="Phone Number"></div>
+              </div>
+              <div class="grid-2">
+                <div class="form-group"><label for="chanda-amount">Amount (Cash) <span class="required">*</span></label><input type="number" id="chanda-amount" required min="1" class="form-input" placeholder="Cash Amount ₹"></div>
+                <div class="form-group"><label for="chanda-festival">Festival Link</label><select id="chanda-festival" class="form-input"></select></div>
+              </div>
+              <div class="grid-2">
+                <div class="form-group"><label for="chanda-village">Village <span class="required">*</span></label><input type="text" id="chanda-village" required class="form-input" placeholder="Village Name"></div>
+                <div class="form-group"><label for="chanda-street">Street <span class="required">*</span></label><input type="text" id="chanda-street" required class="form-input" placeholder="Street / Layout"></div>
+              </div>
+              <div class="form-group"><label for="chanda-remarks">Remarks</label><input type="text" id="chanda-remarks" class="form-input" placeholder="Payment notes"></div>
+              <button type="submit" class="btn btn-primary btn-full">Record Cash Payment &amp; Print Receipt</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FEEDBACK VIEW ==================== -->
+    <section id="view-feedback" class="app-view">
+      <div class="container max-700">
+        <div class="text-center"><h1 class="cinzel-title">Suggestions &amp; Complaints</h1><p class="subtitle">Submit complaints, suggestions, or feedback anonymously</p><div class="mandala-divider"></div></div>
+        <div class="glass-card page-card border-gold">
+          <form id="feedbackForm" onsubmit="handleFeedbackSubmission(event)">
+            <h3 class="gold-subtitle text-center">Feedback Registration</h3>
+            <div class="grid-2">
+              <div class="form-group"><label for="feed-name">Your Name</label><input type="text" id="feed-name" class="form-input" placeholder="Enter name (optional)"></div>
+              <div class="form-group"><label for="feed-type">Feedback Type <span class="required">*</span></label>
+                <select id="feed-type" required class="form-input">
+                  <option value="Suggestion">Suggestion</option>
+                  <option value="Complaint">Complaint</option>
+                  <option value="Idea">New Idea</option>
+                  <option value="Compliment">Compliment</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Experience Rating <span class="required">*</span></label>
+              <div class="star-rating">
+                <input type="radio" name="rating" value="5" id="star5" required><label for="star5" class="bi bi-star-fill"></label>
+                <input type="radio" name="rating" value="4" id="star4"><label for="star4" class="bi bi-star-fill"></label>
+                <input type="radio" name="rating" value="3" id="star3"><label for="star3" class="bi bi-star-fill"></label>
+                <input type="radio" name="rating" value="2" id="star2"><label for="star2" class="bi bi-star-fill"></label>
+                <input type="radio" name="rating" value="1" id="star1"><label for="star1" class="bi bi-star-fill"></label>
+              </div>
+            </div>
+            <div class="form-group"><label for="feed-content">Detailed Message <span class="required">*</span></label><textarea id="feed-content" required class="form-input" placeholder="Type your suggestion, complaint or ideas here..." rows="5"></textarea></div>
+            <div class="form-group checkbox-group text-center"><input type="checkbox" id="feed-anon" onchange="toggleFeedbackName(this.checked)"><label for="feed-anon">Submit feedback anonymously</label></div>
+            <button type="submit" class="btn btn-primary btn-full">Submit Feedback</button>
+          </form>
+        </div>
+        <!-- Approved testimonials shown below form -->
+        <div class="section-header" style="margin-top:40px;"><h3>Community Voices</h3><div class="mandala-divider"></div></div>
+        <div class="testimonials-slider" id="feedback-testimonials-container"></div>
+      </div>
+    </section>
+
+    <!-- ==================== CONTACT VIEW ==================== -->
+    <section id="view-contact" class="app-view">
+      <div class="container">
+        <div class="text-center"><h1 class="cinzel-title">Contact Our Brigade</h1><div class="mandala-divider"></div></div>
+        <div class="grid-2">
+          <div class="glass-card page-card border-gold flex-col gap-20">
+            <h3>Direct Contact Channels</h3>
+            <div class="contact-item">
+              <div class="contact-icon"><i class="bi bi-telephone-fill"></i></div>
+              <div><h4>Phone Hotline</h4><p id="contact-phone">+91 98765 43210</p></div>
+            </div>
+            <div class="contact-item">
+              <div class="contact-icon"><i class="bi bi-envelope-fill"></i></div>
+              <div><h4>Official Email</h4><p id="contact-email">contact@kesaribrigade.org</p></div>
+            </div>
+            <div class="contact-item">
+              <div class="contact-icon"><i class="bi bi-whatsapp"></i></div>
+              <div><h4>WhatsApp Helpline</h4><a id="contact-whatsapp" href="https://wa.me/919876543210" target="_blank" class="link-gold">Connect on WhatsApp</a></div>
+            </div>
+            <div class="contact-item">
+              <div class="contact-icon"><i class="bi bi-geo-alt-fill"></i></div>
+              <div><h4>Office Address</h4><p id="contact-address">Palace Grounds, Bengaluru, Karnataka</p></div>
+            </div>
+            <!-- Social Links — dynamic from CMS -->
+            <div class="social-links-grid" id="contact-social-links">
+              <a href="#" class="social-icon" id="social-facebook" target="_blank"><i class="bi bi-facebook"></i></a>
+              <a href="#" class="social-icon" id="social-instagram" target="_blank"><i class="bi bi-instagram"></i></a>
+              <a href="#" class="social-icon" id="social-youtube" target="_blank"><i class="bi bi-youtube"></i></a>
+              <a href="#" class="social-icon" id="social-twitter" target="_blank"><i class="bi bi-twitter-x"></i></a>
+              <a href="#" class="social-icon" id="social-telegram" target="_blank"><i class="bi bi-telegram"></i></a>
+            </div>
+          </div>
+          <div class="glass-card page-card border-gold relative overflow-hidden">
+            <h3>Central Office Location</h3>
+            <div class="contact-map" style="margin-top:15px;">
+              <iframe id="contact-map-embed" src="" width="100%" height="320" style="border:0;" allowfullscreen="" loading="lazy"></iframe>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MEMBER DASHBOARD VIEW ==================== -->
+    <section id="view-dashboard" class="app-view">
+      <div class="container">
+        <div class="dashboard-header flex-row space-between align-center">
+          <div><h1 class="cinzel-title">Member Dashboard</h1><p id="dashboard-welcome">Welcome, Member</p></div>
+          <div class="flex-row gap-10">
+            <button class="btn btn-secondary" onclick="logoutUser()"><i class="bi bi-box-arrow-right"></i> Logout</button>
+          </div>
+        </div>
+        <div class="grid-3-2">
+          <div class="flex-col gap-20">
+            <!-- Digital Membership Card -->
+            <div class="glass-card page-card border-gold text-center relative overflow-hidden">
+              <h3>Digital Membership ID</h3><div class="divider-center"></div>
+              <div class="id-card-element" id="membership-card-render">
+                <div class="id-card-top-bar"><img src="/assets/image.png" alt="Logo" class="id-card-logo"><span>KESARI BRIGADE</span></div>
+                <div class="id-card-body">
+                  <div class="id-card-photo-box" id="card-photo">👤</div>
+                  <div class="id-card-details">
+                    <h4 id="card-name">Member Name</h4>
+                    <p><strong>Member ID:</strong> <span id="card-member-id">Pending</span></p>
+                    <p><strong>Blood Group:</strong> <span id="card-blood">—</span></p>
+                    <p><strong>Phone:</strong> <span id="card-phone">—</span></p>
+                  </div>
+                  <div class="id-card-qr" id="card-qr"></div>
+                </div>
+                <div class="id-card-footer">SERVICE • CULTURE • UNITY</div>
+              </div>
+              <button class="btn btn-gold btn-full" style="margin-top:15px;" onclick="downloadMembershipCard()"><i class="bi bi-download"></i> Download Member ID Card</button>
+            </div>
+            <!-- Profile Update Form -->
+            <div class="glass-card page-card border-gold">
+              <h3>Update Profile</h3><div class="divider-left"></div>
+              <form id="profileUpdateForm" onsubmit="handleProfileUpdate(event)">
+                <div class="form-group"><label>Full Name</label><input type="text" id="profile-name" class="form-input"></div>
+                <div class="grid-2">
+                  <div class="form-group"><label>Email</label><input type="email" id="profile-email" class="form-input"></div>
+                  <div class="form-group"><label>Emergency Phone</label><input type="tel" id="profile-emergency" class="form-input"></div>
+                </div>
+                <div class="form-group"><label>Address</label><input type="text" id="profile-address" class="form-input"></div>
+                <div class="grid-2">
+                  <div class="form-group"><label>Interests (comma separated)</label><input type="text" id="profile-interests" class="form-input"></div>
+                  <div class="form-group"><label>Skills (comma separated)</label><input type="text" id="profile-skills" class="form-input"></div>
+                </div>
+                <div class="form-group"><label>New Password (leave blank to keep current)</label><input type="password" id="profile-password" class="form-input" placeholder="••••••••"></div>
+                <button type="submit" class="btn btn-primary btn-full">Save Profile Updates</button>
+              </form>
+            </div>
+          </div>
+          <div class="flex-col gap-20">
+            <div class="glass-card page-card border-gold">
+              <h3>Volunteer Service Log</h3><div class="divider-left"></div>
+              <div class="history-list" id="dashboard-volunteer-history"></div>
+            </div>
+            <div class="glass-card page-card border-gold">
+              <h3>Personal Donation History</h3><div class="divider-left"></div>
+              <div class="history-list" id="dashboard-donation-history"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer>
+    <div class="temple-silhouette"></div>
+    <div class="container footer-content">
+      <div class="grid-3">
+        <div class="footer-block">
+          <div class="footer-brand-row">
+            <img src="/assets/image.png" alt="Kesari Brigade logo" class="footer-logo-image" id="footerLogoImg">
+            <h4 id="footerBrandName">Kesari Brigade</h4>
+          </div>
+          <p id="footerTagline">Channelizing youth towards Sewa, cultural conservation, and national integrity.</p>
+          <div class="social-links-grid" id="footer-social-links" style="margin-top:15px;">
+            <a href="#" class="social-icon" id="footer-facebook" target="_blank"><i class="bi bi-facebook"></i></a>
+            <a href="#" class="social-icon" id="footer-instagram" target="_blank"><i class="bi bi-instagram"></i></a>
+            <a href="#" class="social-icon" id="footer-youtube" target="_blank"><i class="bi bi-youtube"></i></a>
+            <a href="#" class="social-icon" id="footer-twitter" target="_blank"><i class="bi bi-twitter-x"></i></a>
+            <a href="#" class="social-icon" id="footer-telegram" target="_blank"><i class="bi bi-telegram"></i></a>
+          </div>
+        </div>
+        <div class="footer-block">
+          <h4>Quick Links</h4>
+          <ul class="footer-links">
+            <li><a href="#home" onclick="navigateTo('home')">Home</a></li>
+            <li><a href="#about" onclick="navigateTo('about')">About Brigade</a></li>
+            <li><a href="#festivals" onclick="navigateTo('festivals')">Festivals</a></li>
+            <li><a href="#donation" onclick="navigateTo('donation')">Contributions</a></li>
+            <li><a href="#news" onclick="navigateTo('news')">News Alerts</a></li>
+            <li><a href="#contact" onclick="navigateTo('contact')">Contact Us</a></li>
+          </ul>
+        </div>
+        <div class="footer-block">
+          <h4>Contact &amp; Helplines</h4>
+          <p><i class="bi bi-geo-alt-fill text-gold"></i> <span id="footer-address">Palace Grounds, Bengaluru, India</span></p>
+          <p><i class="bi bi-telephone-fill text-gold"></i> <span id="footer-phone">+91 98765 43210</span></p>
+          <p><i class="bi bi-envelope-fill text-gold"></i> <span id="footer-email">contact@kesaribrigade.org</span></p>
+        </div>
+      </div>
+      <hr class="footer-divider">
+      <div class="footer-bottom flex-row space-between align-center">
+        <p>&copy; 2026 Kesari Brigade. All Rights Reserved.</p>
+        <p class="credits">Developed by <a href="#" class="link-gold">Sagar Jadhav</a> | <a href="#" class="link-gold">Privacy Policy</a></p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Volunteer Modal -->
+  <div class="modal" id="volunteerModal">
+    <div class="modal-content glass-card border-gold max-500">
+      <div class="modal-header"><h3>Volunteer Enrollment</h3><button class="close-btn" onclick="closeVolunteerModal()">&times;</button></div>
+      <form id="volunteerApplyForm" onsubmit="handleVolunteerApply(event)">
+        <div class="form-group"><label for="vol-fest-select">Select Festival <span class="required">*</span></label><select id="vol-fest-select" required class="form-input"></select></div>
+        <div class="form-group"><label for="vol-cat-select">Volunteer Specialization <span class="required">*</span></label>
+          <select id="vol-cat-select" required class="form-input">
+            <option value="Security">Security Control</option>
+            <option value="Food">Food / Prasada Distribution</option>
+            <option value="Decoration">Decoration &amp; Stage Setup</option>
+            <option value="Media">Media &amp; Marketing</option>
+            <option value="Photography">Photography &amp; Drone</option>
+            <option value="Medical">Medical Care &amp; First Aid</option>
+            <option value="Cleaning">Cleaning &amp; Sewa</option>
+            <option value="Traffic">Traffic Regulation</option>
+            <option value="Stage">Stage Coordination</option>
+          </select>
+        </div>
+        <p class="small text-gold" style="margin-bottom:15px;">Note: Approved membership required to volunteer.</p>
+        <button type="submit" class="btn btn-primary btn-full">Submit Volunteer Request</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Image Lightbox -->
+  <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+    <span class="lightbox-close">&times;</span>
+    <img src="" id="lightbox-img" class="lightbox-content" alt="Preview" onclick="event.stopPropagation()">
+    <div id="lightbox-caption"></div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

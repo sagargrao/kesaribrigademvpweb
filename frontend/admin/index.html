@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Console</title>
+  <!-- No brand name, no "Kesari Brigade" in title — intentionally generic -->
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/assets/image.png" type="image/png">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Cinzel:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body class="admin-body">
+
+  <!-- Loading overlay -->
+  <div id="adminLoader" class="admin-loader">
+    <div class="loader-spinner"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="adminToast" class="admin-toast-wrap" aria-live="polite"></div>
+
+  <!-- ===== LOGIN SCREEN ===== -->
+  <div id="screenLogin" class="admin-screen active">
+    <div class="login-card">
+      <div class="login-header">
+        <img src="/assets/image.png" alt="Logo" class="login-logo">
+        <h1>Secure Console</h1>
+        <p>Authorized personnel only</p>
+      </div>
+      <form id="adminLoginForm" autocomplete="off">
+        <div class="form-group">
+          <label for="admin-phone"><i class="bi bi-phone"></i> Phone Number</label>
+          <input type="tel" id="admin-phone" class="form-input" placeholder="Registered phone" required maxlength="10">
+        </div>
+        <div class="form-group">
+          <label for="admin-pass"><i class="bi bi-lock"></i> Password</label>
+          <div class="pass-wrap">
+            <input type="password" id="admin-pass" class="form-input" placeholder="••••••••" required>
+            <button type="button" class="pass-toggle" onclick="togglePass()"><i class="bi bi-eye" id="passEyeIcon"></i></button>
+          </div>
+        </div>
+        <div id="loginError" class="login-error" style="display:none"></div>
+        <button type="submit" class="btn-login" id="btnAdminLogin">
+          <i class="bi bi-shield-lock-fill"></i> Access Console
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== ADMIN DASHBOARD SHELL ===== -->
+  <div id="screenDashboard" class="admin-screen">
+
+    <!-- Sidebar -->
+    <aside class="admin-sidebar" id="adminSidebar">
+      <div class="sidebar-brand">
+        <img src="/assets/image.png" alt="Logo" class="sidebar-logo">
+        <span>Admin Console</span>
+      </div>
+      <nav class="sidebar-nav">
+        <button class="sidebar-btn active" data-tab="overview"><i class="bi bi-speedometer2"></i> Overview</button>
+        <button class="sidebar-btn" data-tab="members"><i class="bi bi-people-fill"></i> Members <span class="badge" id="badge-members">0</span></button>
+        <button class="sidebar-btn" data-tab="volunteers"><i class="bi bi-heart-pulse-fill"></i> Volunteers</button>
+        <button class="sidebar-btn" data-tab="festivals"><i class="bi bi-stars"></i> Festivals</button>
+        <button class="sidebar-btn" data-tab="gallery"><i class="bi bi-images"></i> Gallery</button>
+        <button class="sidebar-btn" data-tab="news"><i class="bi bi-newspaper"></i> News</button>
+        <button class="sidebar-btn" data-tab="donations"><i class="bi bi-currency-rupee"></i> Donations</button>
+        <button class="sidebar-btn" data-tab="chanda"><i class="bi bi-journal-richtext"></i> Chanda</button>
+        <button class="sidebar-btn" data-tab="feedback"><i class="bi bi-chat-left-text-fill"></i> Feedback</button>
+        <button class="sidebar-btn" data-tab="committee"><i class="bi bi-person-badge-fill"></i> Committee</button>
+        <button class="sidebar-btn" data-tab="sponsors"><i class="bi bi-building"></i> Sponsors</button>
+        <button class="sidebar-btn" data-tab="settings"><i class="bi bi-gear-fill"></i> Settings</button>
+        <button class="sidebar-btn" data-tab="audit"><i class="bi bi-shield-shaded"></i> Audit Logs</button>
+      </nav>
+      <div class="sidebar-footer">
+        <span id="adminRoleTag" class="role-tag">Admin</span>
+        <button class="btn-logout" onclick="adminLogout()"><i class="bi bi-box-arrow-right"></i> Logout</button>
+      </div>
+    </aside>
+
+    <!-- Main content area -->
+    <div class="admin-main">
+      <!-- Top bar -->
+      <header class="admin-topbar">
+        <button class="sidebar-toggle" onclick="toggleSidebar()"><i class="bi bi-list"></i></button>
+        <div class="topbar-right">
+          <span id="adminNameDisplay" class="admin-name"></span>
+          <a href="/" target="_blank" class="btn-view-site"><i class="bi bi-globe"></i> View Site</a>
+        </div>
+      </header>
+
+      <!-- Tab panes -->
+      <div class="admin-content" id="adminContent">
+
+        <!-- OVERVIEW -->
+        <div class="tab-pane active" id="pane-overview">
+          <h2 class="pane-title">Dashboard Overview</h2>
+          <div class="metrics-grid" id="overviewMetrics">
+            <div class="metric-card"><div class="metric-icon"><i class="bi bi-people-fill"></i></div><div><h3 id="m-members">0</h3><p>Approved Members</p></div></div>
+            <div class="metric-card"><div class="metric-icon orange"><i class="bi bi-hourglass-split"></i></div><div><h3 id="m-pending">0</h3><p>Pending Approvals</p></div></div>
+            <div class="metric-card"><div class="metric-icon green"><i class="bi bi-currency-rupee"></i></div><div><h3 id="m-donations">₹0</h3><p>Total Donations</p></div></div>
+            <div class="metric-card"><div class="metric-icon blue"><i class="bi bi-heart-pulse-fill"></i></div><div><h3 id="m-volunteers">0</h3><p>Active Volunteers</p></div></div>
+          </div>
+          <div class="overview-tables">
+            <div class="table-card">
+              <h4>Recent Donations</h4>
+              <table class="admin-table"><thead><tr><th>Donor</th><th>Amount</th><th>Mode</th><th>Date</th></tr></thead>
+              <tbody id="tbl-recent-donations"></tbody></table>
+            </div>
+            <div class="table-card">
+              <h4>Area-wise Collections</h4>
+              <table class="admin-table"><thead><tr><th>Village / Area</th><th>Total</th></tr></thead>
+              <tbody id="tbl-area-breakdown"></tbody></table>
+            </div>
+          </div>
+        </div>
+
+        <!-- MEMBERS -->
+        <div class="tab-pane" id="pane-members">
+          <div class="pane-header">
+            <h2 class="pane-title">Member Enrollments</h2>
+            <input type="text" id="memberSearch" class="search-input" placeholder="Search name / phone / ID..." oninput="loadMembers()">
+          </div>
+          <table class="admin-table full-table">
+            <thead><tr><th>Member</th><th>Phone</th><th>Blood</th><th>Status</th><th>Member ID</th><th>Role</th><th>Actions</th></tr></thead>
+            <tbody id="tbl-members"></tbody>
+          </table>
+        </div>
+
+        <!-- VOLUNTEERS -->
+        <div class="tab-pane" id="pane-volunteers">
+          <div class="pane-header">
+            <h2 class="pane-title">Volunteer Applications</h2>
+            <select id="volFestFilter" class="form-input" onchange="loadVolunteers()">
+              <option value="">-- Select Festival --</option>
+            </select>
+          </div>
+          <table class="admin-table full-table">
+            <thead><tr><th>Name</th><th>Phone</th><th>Category</th><th>Status</th><th>Assigned Work</th><th>Actions</th></tr></thead>
+            <tbody id="tbl-volunteers"></tbody>
+          </table>
+        </div>
+
+        <!-- FESTIVALS -->
+        <div class="tab-pane" id="pane-festivals">
+          <div class="pane-header">
+            <h2 class="pane-title">Manage Festivals</h2>
+            <button class="btn-action" onclick="openFestModal()"><i class="bi bi-plus-lg"></i> New Festival</button>
+          </div>
+          <table class="admin-table full-table">
+            <thead><tr><th>Festival</th><th>Dates</th><th>Target</th><th>Collected</th><th>Manage</th><th>Delete</th></tr></thead>
+            <tbody id="tbl-festivals"></tbody>
+          </table>
+        </div>
+
+        <!-- GALLERY -->
+        <div class="tab-pane" id="pane-gallery">
+          <div class="pane-header">
+            <h2 class="pane-title">Gallery Manager</h2>
+            <button class="btn-action" onclick="openGalleryUploadModal()"><i class="bi bi-cloud-upload"></i> Upload Media</button>
+          </div>
+          <div id="galleryGrid" class="admin-gallery-grid"></div>
+        </div>
+
+        <!-- NEWS -->
+        <div class="tab-pane" id="pane-news">
+          <div class="pane-header">
+            <h2 class="pane-title">News & Announcements</h2>
+            <button class="btn-action" onclick="openNewsModal()"><i class="bi bi-plus-lg"></i> Write Article</button>
+          </div>
+          <table class="admin-table full-table">
+            <thead><tr><th>Title</th><th>Category</th><th>Author</th><th>Pinned</th><th>Date</th><th>Delete</th></tr></thead>
+            <tbody id="tbl-news"></tbody>
+          </table>
+        </div>
+
+        <!-- DONATIONS -->
+        <div class="tab-pane" id="pane-donations">
+          <div class="pane-header">
+            <h2 class="pane-title">Donation Log</h2>
+            <button class="btn-secondary-action" onclick="exportDonations()"><i class="bi bi-file-earmark-excel-fill"></i> Export CSV</button>
+          </div>
+          <table class="admin-table full-table">
+            <thead><tr><th>Receipt</th><th>Donor</th><th>Amount</th><th>Mode</th><th>Txn ID</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="tbl-donations"></tbody>
+          </table>
+        </div>
+
+        <!-- CHANDA -->
+        <div class="tab-pane" id="pane-chanda">
+          <h2 class="pane-title">Chanda Collector Reports</h2>
+          <table class="admin-table full-table">
+            <thead><tr><th>Collector</th><th>Total Collection</th><th>Receipts Issued</th></tr></thead>
+            <tbody id="tbl-chanda"></tbody>
+          </table>
+        </div>
+
+        <!-- FEEDBACK -->
+        <div class="tab-pane" id="pane-feedback">
+          <h2 class="pane-title">Feedback Moderation</h2>
+          <table class="admin-table full-table">
+            <thead><tr><th>Type</th><th>Author</th><th>Rating</th><th>Message</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody id="tbl-feedback"></tbody>
+          </table>
+        </div>
+
+        <!-- COMMITTEE -->
+        <div class="tab-pane" id="pane-committee">
+          <div class="pane-header">
+            <h2 class="pane-title">Committee Members</h2>
+            <button class="btn-action" onclick="openCommitteeModal()"><i class="bi bi-plus-lg"></i> Add Member</button>
+          </div>
+          <table class="admin-table full-table">
+            <thead><tr><th>Photo</th><th>Name</th><th>Role</th><th>Phone</th><th>Order</th><th>Active</th><th>Actions</th></tr></thead>
+            <tbody id="tbl-committee"></tbody>
+          </table>
+        </div>
+
+        <!-- SPONSORS -->
+        <div class="tab-pane" id="pane-sponsors">
+          <div class="pane-header">
+            <h2 class="pane-title">Sponsors &amp; Patrons</h2>
+            <button class="btn-action" onclick="openSponsorModal()"><i class="bi bi-plus-lg"></i> Add Sponsor</button>
+          </div>
+          <table class="admin-table full-table">
+            <thead><tr><th>Logo</th><th>Name</th><th>Tier</th><th>Website</th><th>Order</th><th>Active</th><th>Actions</th></tr></thead>
+            <tbody id="tbl-sponsors"></tbody>
+          </table>
+        </div>
+
+        <!-- SETTINGS / CMS -->
+        <div class="tab-pane" id="pane-settings">
+          <h2 class="pane-title">Website Settings (CMS)</h2>
+          <form id="settingsForm" onsubmit="saveSettings(event)">
+            <div class="settings-grid">
+              <div class="settings-card">
+                <h4><i class="bi bi-info-circle"></i> Site Identity</h4>
+                <div class="form-group"><label>Website Title</label><input type="text" id="s-title" class="form-input" placeholder="Kesari Brigade"></div>
+                <div class="form-group"><label>Tagline</label><input type="text" id="s-tagline" class="form-input" placeholder="Service • Culture • Unity"></div>
+                <div class="form-group"><label>Logo URL</label><input type="text" id="s-logo" class="form-input" placeholder="/assets/image.png"></div>
+              </div>
+              <div class="settings-card">
+                <h4><i class="bi bi-telephone"></i> Contact Details</h4>
+                <div class="form-group"><label>Phone Helpline</label><input type="text" id="s-phone" class="form-input" placeholder="+91 98765 43210"></div>
+                <div class="form-group"><label>Email</label><input type="email" id="s-email" class="form-input" placeholder="contact@kesaribrigade.org"></div>
+                <div class="form-group"><label>WhatsApp Number</label><input type="text" id="s-whatsapp" class="form-input" placeholder="919876543210"></div>
+                <div class="form-group"><label>Office Address</label><input type="text" id="s-address" class="form-input" placeholder="Palace Grounds, Bengaluru"></div>
+              </div>
+              <div class="settings-card">
+                <h4><i class="bi bi-share"></i> Social Media Links</h4>
+                <div class="form-group"><label>Facebook URL</label><input type="url" id="s-facebook" class="form-input"></div>
+                <div class="form-group"><label>Instagram URL</label><input type="url" id="s-instagram" class="form-input"></div>
+                <div class="form-group"><label>YouTube URL</label><input type="url" id="s-youtube" class="form-input"></div>
+                <div class="form-group"><label>Twitter / X URL</label><input type="url" id="s-twitter" class="form-input"></div>
+              </div>
+              <div class="settings-card">
+                <h4><i class="bi bi-qr-code"></i> Donation Settings</h4>
+                <div class="form-group"><label>UPI ID</label><input type="text" id="s-upiid" class="form-input" placeholder="kesaribrigade@upi"></div>
+                <div class="form-group"><label>UPI QR Image URL</label><input type="text" id="s-upi-qr" class="form-input" placeholder="https://... (your QR image)"></div>
+                <div class="form-group"><label>Annual Welfare Target (₹)</label><input type="number" id="s-target" class="form-input" placeholder="500000"></div>
+                <div class="form-group"><label>Suggested Amounts (comma separated)</label><input type="text" id="s-suggested" class="form-input" placeholder="100,251,500,1001,2100,5000"></div>
+              </div>
+              <div class="settings-card">
+                <h4><i class="bi bi-bank"></i> Bank Details</h4>
+                <div class="form-group"><label>Bank Name</label><input type="text" id="s-bankname" class="form-input" placeholder="State Bank of India"></div>
+                <div class="form-group"><label>Account Name</label><input type="text" id="s-bankacname" class="form-input" placeholder="Kesari Brigade Trust"></div>
+                <div class="form-group"><label>Account Number</label><input type="text" id="s-bankac" class="form-input" placeholder="XXXXXXXXXXXX"></div>
+                <div class="form-group"><label>IFSC Code</label><input type="text" id="s-ifsc" class="form-input" placeholder="SBIN0XXXXXX"></div>
+              </div>
+              <div class="settings-card">
+                <h4><i class="bi bi-image"></i> Hero Banner</h4>
+                <div class="form-group"><label>Hero Title</label><input type="text" id="s-hero-title" class="form-input" placeholder="Kesari Brigade"></div>
+                <div class="form-group"><label>Hero Subtitle</label><input type="text" id="s-hero-subtitle" class="form-input" placeholder="Official Community Portal"></div>
+                <div class="form-group"><label>Hero Banner Image URL</label><input type="text" id="s-hero-banner" class="form-input" placeholder="/assets/hero-banner.jpg"></div>
+              </div>
+              <div class="settings-card">
+                <h4><i class="bi bi-info-circle"></i> About Section</h4>
+                <div class="form-group"><label>About Paragraph 1</label><textarea id="s-about1" class="form-input" rows="3"></textarea></div>
+                <div class="form-group"><label>About Paragraph 2</label><textarea id="s-about2" class="form-input" rows="3"></textarea></div>
+                <div class="form-group"><label>Google Maps Embed URL</label><input type="text" id="s-mapurl" class="form-input" placeholder="https://www.google.com/maps/embed?..."></div>
+              </div>
+            </div>
+            <button type="submit" class="btn-save-settings"><i class="bi bi-check-lg"></i> Save All Settings</button>
+          </form>
+        </div>
+
+        <!-- AUDIT LOGS -->
+        <div class="tab-pane" id="pane-audit">
+          <h2 class="pane-title">Security & Audit Logs</h2>
+          <table class="admin-table full-table">
+            <thead><tr><th>Timestamp</th><th>Operator</th><th>Action</th><th>Details</th><th>IP</th></tr></thead>
+            <tbody id="tbl-audit"></tbody>
+          </table>
+        </div>
+
+      </div><!-- /admin-content -->
+    </div><!-- /admin-main -->
+  </div><!-- /screenDashboard -->
+
+  <!-- ===== MODALS ===== -->
+
+  <!-- Festival Modal -->
+  <div class="modal-overlay" id="festModal" onclick="closeModal('festModal')">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-head"><h3 id="festModalTitle">Create Festival</h3><button onclick="closeModal('festModal')">&times;</button></div>
+      <form id="festForm" onsubmit="submitFestival(event)">
+        <input type="hidden" id="fest-edit-id">
+        <div class="form-group"><label>Festival Title *</label><input type="text" id="fest-title" class="form-input" required></div>
+        <div class="form-row">
+          <div class="form-group"><label>Start Date *</label><input type="date" id="fest-start" class="form-input" required></div>
+          <div class="form-group"><label>End Date *</label><input type="date" id="fest-end" class="form-input" required></div>
+        </div>
+        <div class="form-group"><label>Banner Image URL</label><input type="text" id="fest-banner" class="form-input" placeholder="/assets/image.png"></div>
+        <div class="form-group"><label>Donation Target (₹)</label><input type="number" id="fest-target" class="form-input" value="0"></div>
+        <div class="form-group"><label>History & Background</label><textarea id="fest-history" class="form-input" rows="3"></textarea></div>
+        <div class="form-group"><label>Significance & Details</label><textarea id="fest-importance" class="form-input" rows="3"></textarea></div>
+        <button type="submit" class="btn-action" id="festSubmitBtn">Create Festival</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Festival Sub-manage Modal (Schedule / Sponsors) -->
+  <div class="modal-overlay" id="festSubModal" onclick="closeModal('festSubModal')">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-head"><h3>Festival Details</h3><button onclick="closeModal('festSubModal')">&times;</button></div>
+      <div class="tab-switcher">
+        <button class="tab-sw-btn active" id="sw-schedule" onclick="switchSubTab('schedule')">Schedule</button>
+        <button class="tab-sw-btn" id="sw-sponsor" onclick="switchSubTab('sponsor')">Sponsors</button>
+        <button class="tab-sw-btn" id="sw-live" onclick="switchSubTab('live')">Live Updates</button>
+      </div>
+      <div id="sub-schedule">
+        <form onsubmit="addSchedule(event)" class="inline-form">
+          <input type="text" id="sched-time" class="form-input" placeholder="Time e.g. 8:00 AM" required>
+          <input type="text" id="sched-title" class="form-input" placeholder="Event Title" required>
+          <input type="text" id="sched-desc" class="form-input" placeholder="Description (optional)">
+          <button type="submit" class="btn-action btn-sm">Add</button>
+        </form>
+        <div id="schedule-list" class="sub-list"></div>
+      </div>
+      <div id="sub-sponsor" style="display:none">
+        <form onsubmit="addSponsor(event)" class="inline-form">
+          <input type="text" id="spons-name" class="form-input" placeholder="Sponsor Name" required>
+          <input type="text" id="spons-logo" class="form-input" placeholder="Logo URL (optional)">
+          <button type="submit" class="btn-action btn-sm">Add</button>
+        </form>
+        <div id="sponsor-list" class="sub-list"></div>
+      </div>
+      <div id="sub-live" style="display:none">
+        <form onsubmit="addLiveUpdate(event)" class="inline-form">
+          <input type="text" id="live-content" class="form-input" placeholder="Live update message" required>
+          <button type="submit" class="btn-action btn-sm">Post</button>
+        </form>
+        <div id="live-list" class="sub-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- News Modal -->
+  <div class="modal-overlay" id="newsModal" onclick="closeModal('newsModal')">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-head"><h3>Publish News</h3><button onclick="closeModal('newsModal')">&times;</button></div>
+      <form id="newsForm" onsubmit="submitNews(event)">
+        <div class="form-group"><label>Title *</label><input type="text" id="news-title" class="form-input" required></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Category *</label>
+            <select id="news-cat" class="form-input" required>
+              <option value="Announcement">Announcement</option>
+              <option value="Event">Event</option>
+              <option value="Press Release">Press Release</option>
+              <option value="Emergency Alert">Emergency Alert</option>
+            </select>
+          </div>
+          <div class="form-group" style="justify-content:center;flex-direction:row;align-items:center;gap:8px;padding-top:24px">
+            <input type="checkbox" id="news-pinned"><label for="news-pinned">Pin to Top</label>
+          </div>
+        </div>
+        <div class="form-group"><label>Image URL (optional)</label><input type="text" id="news-img" class="form-input"></div>
+        <div class="form-group"><label>Content *</label><textarea id="news-content" class="form-input" rows="5" required></textarea></div>
+        <button type="submit" class="btn-action">Publish</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Gallery Upload Modal -->
+  <div class="modal-overlay" id="galleryModal" onclick="closeModal('galleryModal')">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-head"><h3>Upload Gallery Media</h3><button onclick="closeModal('galleryModal')">&times;</button></div>
+      <form id="galleryForm" onsubmit="submitGalleryItem(event)">
+        <div class="form-group"><label>Title *</label><input type="text" id="g-title" class="form-input" required></div>
+        <div class="form-group"><label>Upload Image File</label><input type="file" id="g-file" class="form-input" accept="image/*,video/*" onchange="previewGallery(event)"></div>
+        <div id="g-preview" style="margin:8px 0;display:none"><img id="g-preview-img" style="max-height:160px;border-radius:8px;"></div>
+        <div class="form-group"><label>Or paste Image / Video URL</label><input type="text" id="g-url" class="form-input" placeholder="https://..."></div>
+        <div class="form-row">
+          <div class="form-group"><label>Type</label>
+            <select id="g-type" class="form-input"><option value="Image">Image</option><option value="Video">Video</option></select>
+          </div>
+          <div class="form-group"><label>Category</label>
+            <select id="g-category" class="form-input">
+              <option value="Festival">Festival</option><option value="Event">Event</option>
+              <option value="Social">Social</option><option value="Cultural">Cultural</option>
+              <option value="Charity">Charity</option><option value="General">General</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group"><label>Description</label><input type="text" id="g-desc" class="form-input"></div>
+        <button type="submit" class="btn-action"><i class="bi bi-cloud-upload"></i> Upload & Publish</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+
+  <!-- Committee Modal -->
+  <div class="modal-overlay" id="committeeModal" onclick="closeModal('committeeModal')">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h3 id="committeeModalTitle">Add Committee Member</h3>
+        <button onclick="closeModal('committeeModal')">&times;</button>
+      </div>
+      <form id="committeeForm" onsubmit="submitCommitteeMember(event)">
+        <input type="hidden" id="committee-edit-id">
+        <div class="form-row">
+          <div class="form-group"><label>Full Name *</label><input type="text" id="cm-name" class="form-input" required placeholder="e.g. Rajesh Kumar"></div>
+          <div class="form-group"><label>Role / Title *</label><input type="text" id="cm-role" class="form-input" required placeholder="e.g. President"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Phone</label><input type="tel" id="cm-phone" class="form-input" placeholder="+91 98765 43210"></div>
+          <div class="form-group"><label>Email</label><input type="email" id="cm-email" class="form-input" placeholder="member@example.com"></div>
+        </div>
+        <div class="form-group"><label>Photo URL</label><input type="text" id="cm-photo" class="form-input" placeholder="/uploads/photo.jpg or https://..."></div>
+        <div class="form-group"><label>Bio / Description</label><textarea id="cm-bio" class="form-input" rows="2" placeholder="Short bio..."></textarea></div>
+        <div class="form-row">
+          <div class="form-group"><label>Display Order</label><input type="number" id="cm-order" class="form-input" value="0" min="0"></div>
+          <div class="form-group" style="justify-content:center;align-items:center;flex-direction:row;gap:8px;padding-top:20px">
+            <input type="checkbox" id="cm-active" checked>
+            <label for="cm-active">Active (show on website)</label>
+          </div>
+        </div>
+        <button type="submit" class="btn-action" id="committeeSubmitBtn">Add Member</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sponsor Modal -->
+  <div class="modal-overlay" id="sponsorModal" onclick="closeModal('sponsorModal')">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h3 id="sponsorModalTitle">Add Sponsor</h3>
+        <button onclick="closeModal('sponsorModal')">&times;</button>
+      </div>
+      <form id="sponsorForm" onsubmit="submitSponsor(event)">
+        <input type="hidden" id="sponsor-edit-id">
+        <div class="form-row">
+          <div class="form-group"><label>Sponsor / Patron Name *</label><input type="text" id="sp-name" class="form-input" required placeholder="e.g. Reliance Jewellers"></div>
+          <div class="form-group">
+            <label>Tier</label>
+            <select id="sp-tier" class="form-input">
+              <option value="Community">Community</option>
+              <option value="Bronze">Bronze</option>
+              <option value="Silver">Silver</option>
+              <option value="Gold">Gold</option>
+              <option value="Platinum">Platinum</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group"><label>Logo Image URL</label><input type="text" id="sp-logo" class="form-input" placeholder="/uploads/sponsor-logo.png or https://..."></div>
+        <div class="form-group"><label>Website URL</label><input type="url" id="sp-website" class="form-input" placeholder="https://www.example.com"></div>
+        <div class="form-group"><label>Description</label><input type="text" id="sp-desc" class="form-input" placeholder="Short description (optional)"></div>
+        <div class="form-row">
+          <div class="form-group"><label>Display Order</label><input type="number" id="sp-order" class="form-input" value="0" min="0"></div>
+          <div class="form-group" style="justify-content:center;align-items:center;flex-direction:row;gap:8px;padding-top:20px">
+            <input type="checkbox" id="sp-active" checked>
+            <label for="sp-active">Active (show on website)</label>
+          </div>
+        </div>
+        <button type="submit" class="btn-action" id="sponsorSubmitBtn">Add Sponsor</button>
+      </form>
+    </div>
+  </div>
+
+</body>
+</html>
