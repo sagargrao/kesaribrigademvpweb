@@ -7,9 +7,8 @@ const connectDB = async () => {
     console.log(`MongoDB Connected: ${conn.connection.host}`);
   } catch (error) {
     console.error(`Error connecting to MongoDB: ${error.message}`);
-    console.warn('Server will continue running, but database features will not work.');
-    console.warn('Please start MongoDB or configure MONGODB_URI in .env file');
-    // Don't exit - let the server continue running for frontend
+    console.error('MongoDB connection failed. Exiting process to avoid mock fallback and stale state.');
+    process.exit(1);
   }
 };
 
