@@ -125,8 +125,30 @@ strong { color: var(--text-primary); }
 
 /* =============================================
    GLASS CARD
-============================================= */
-.glass-card {
+============================================= */.impact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.impact-card {
+  text-align: center;
+  padding: 28px 22px;
+}
+.impact-icon {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, rgba(255,79,0,0.2), rgba(255,215,0,0.2));
+  color: var(--gold);
+  font-size: 1.3rem;
+}
+.impact-card h3 {
+  margin-bottom: 10px;
+  color: var(--gold);
+}.glass-card {
   background: var(--gradient-card);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -142,7 +164,11 @@ strong { color: var(--text-primary); }
 .page-card { padding: 32px; }
 .inner-pane-card { padding: 20px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); }
 .card-glow { border: 1px solid var(--border-gold); box-shadow: 0 0 12px rgba(255,215,0,0.1); }
-
+@media (max-width: 900px) {
+  .impact-grid {
+    grid-template-columns: 1fr;
+  }
+}
 /* =============================================
    BUTTONS
 ============================================= */
