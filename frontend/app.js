@@ -6,9 +6,9 @@
 "use strict";
 
 /* ── Config ── */
-const API_URL = (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1" || window.location.hostname === "::1")
-  ? "http://127.0.0.1:5000/api"
-  : `${window.location.origin}/api`;
+const API_URL = (window.location.origin && window.location.origin !== "null")
+  ? `${window.location.origin}/api`
+  : "http://127.0.0.1:5000/api";
 
 /* ── State ── */
 let currentUser    = null;
@@ -639,8 +639,13 @@ async function handleHomeRegister(event) {
   }
   try {
     const res = await api("/auth/register", "POST", { name, phone, password });
-    showToast(res.message || "Registration submitted! Awaiting admin approval.", "success");
+    showToast(res.message || "Registration successful. Your member ID is ready.", "success");
     event.target.reset();
+    if (res.data) {
+      currentUser = { ...(currentUser || {}), ...res.data };
+      localStorage.setItem("kb_user", JSON.stringify(currentUser));
+      showHomeMemberCard(currentUser);
+    }
     // Auto-login if first user (Super Admin)
     if (res.data?.role === "Super Admin") {
       const loginRes = await api("/auth/login", "POST", { phone, password });
@@ -670,7 +675,7 @@ function showHomeMemberCard(user) {
   }
   card.style.display = "block";
   setTextIfExists("hm-name", user.name);
-  setTextIfExists("hm-member-id", user.memberId || "Pending Approval");
+  setTextIfExists("hm-member-id", user.memberId || "Member ID not issued");
   setTextIfExists("hm-phone", user.phone);
   const photoEl = document.getElementById("hm-photo");
   if (photoEl && user.photo) {
@@ -1324,7 +1329,7 @@ async function loadMemberDashboard() {
 
 function renderMemberCard(user) {
   setTextIfExists("card-name",      user.name || "—");
-  setTextIfExists("card-member-id", user.memberId || "Pending Approval");
+  setTextIfExists("card-member-id", user.memberId || "Member ID not issued");
   setTextIfExists("card-blood",     user.bloodGroup || "—");
   setTextIfExists("card-phone",     user.phone || "—");
   const photoEl = document.getElementById("card-photo");

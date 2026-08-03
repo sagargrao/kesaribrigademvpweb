@@ -1,21 +1,15 @@
-const Festival = require('../models/Festival');
-const Donation = require('../models/Donation');
-const Volunteer = require('../models/Volunteer');
-const AuditLog = require('../models/AuditLog');
+const { query } = require('../config/db');
 const { clearCache } = require('../middleware/cache');
-const connectDB = require('../config/db');
-const { isMongoConnected, fallbackFestivals, getMockFestivalBySlug } = require('../utils/mockStore');
 
 const logAction = async (userId, action, details, req) => {
   try {
     const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
-    await AuditLog.create({ userId, action, details, ipAddress });
+    await query('INSERT INTO audit_logs (admin_id, action, entity_type, details, created_at) VALUES (?, ?, ?, ?, NOW())', [userId, action, 'festival', `${details} | IP: ${ipAddress}`]);
   } catch (err) {
     console.error(err);
   }
 };
 
-// Generate unique slug
 const slugify = (text) => {
   return text
     .toString()
@@ -26,17 +20,44 @@ const slugify = (text) => {
     .replace(/\-\-+/g, '-');
 };
 
+const parseJsonField = (value) => {
+  if (!value) return [];
+  try {
+    const parsed = typeof value === 'string' ? JSON.parse(value) : value;
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const normalizeFestival = (row) => ({
+  _id: row.id,
+  id: row.id,
+  title: row.title,
+  slug: row.slug,
+  bannerUrl: row.image_url || '/assets/image.png',
+  history: row.short_description || '',
+  importance: row.description || '',
+  startDate: row.start_date,
+  endDate: row.end_date,
+  targetDonation: Number(row.target_donation || 0),
+  isActive: Boolean(row.is_active),
+  isFeatured: Boolean(row.is_featured),
+  schedule: parseJsonField(row.schedule_json),
+  sponsors: parseJsonField(row.sponsors_json),
+  liveUpdates: parseJsonField(row.live_updates_json),
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
 // @desc    Get all festivals
 // @route   GET /api/festivals
 // @access  Public
 exports.getFestivals = async (req, res) => {
   try {
-    if (!isMongoConnected()) {
-      return res.json({ success: true, count: fallbackFestivals.length, data: fallbackFestivals });
-    }
-
-    const festivals = await Festival.find().sort({ startDate: 1 });
-    res.json({ success: true, count: festivals.length, data: festivals });
+    const festivals = await query('SELECT * FROM festivals ORDER BY start_date ASC, created_at DESC');
+    const normalized = festivals.map(normalizeFestival);
+    res.json({ success: true, count: normalized.length, data: normalized });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -47,51 +68,27 @@ exports.getFestivals = async (req, res) => {
 // @access  Public
 exports.getFestivalBySlug = async (req, res) => {
   try {
-    if (!isMongoConnected()) {
-      const festival = getMockFestivalBySlug(req.params.slug);
-      if (!festival) {
-        return res.status(404).json({ success: false, message: 'Festival not found' });
-      }
-
-      return res.json({
-        success: true,
-        data: festival,
-        volunteers: [],
-        donations: [],
-        analytics: {
-          target: festival.targetDonation,
-          collected: festival.collectedDonation || 0,
-          progressPercent: festival.targetDonation > 0 ? Math.min(100, Math.round(((festival.collectedDonation || 0) / festival.targetDonation) * 100)) : 0
-        }
-      });
-    }
-
-    const festival = await Festival.findOne({ slug: req.params.slug });
-    if (!festival) {
+    const festivalRows = await query('SELECT * FROM festivals WHERE slug = ? LIMIT 1', [req.params.slug]);
+    if (!festivalRows.length) {
       return res.status(404).json({ success: false, message: 'Festival not found' });
     }
 
-    // Fetch approved volunteers
-    const volunteers = await Volunteer.find({ festivalId: festival._id, status: 'Approved' })
-      .populate('userId', 'name phone bloodGroup photo');
+    const festival = normalizeFestival(festivalRows[0]);
+    const volunteers = await query('SELECT * FROM volunteers WHERE festival_id = ? AND status = ? ORDER BY created_at DESC', [festival.id, 'Approved']);
+    const donations = await query('SELECT donor_name AS donorName, amount, payment_mode AS paymentMode, created_at AS date, remarks FROM donations WHERE festival_id = ? AND status = ? ORDER BY created_at DESC', [festival.id, 'Approved']);
 
-    // Fetch donation summary
-    const donations = await Donation.find({ festivalId: festival._id, status: 'Approved' })
-      .select('donorName amount paymentMode date consentPublish')
-      .sort({ date: -1 });
-
-    const totalCollected = donations.reduce((sum, d) => sum + d.amount, 0);
+    const totalCollected = donations.reduce((sum, d) => sum + Number(d.amount || 0), 0);
 
     res.json({
       success: true,
       data: festival,
       volunteers,
-      donations: donations.filter(d => d.consentPublish),
+      donations,
       analytics: {
-        target: festival.targetDonation,
+        target: Number(festival.targetDonation || 0),
         collected: totalCollected,
-        progressPercent: festival.targetDonation > 0 ? Math.min(100, Math.round((totalCollected / festival.targetDonation) * 100)) : 0
-      }
+        progressPercent: Number(festival.targetDonation || 0) > 0 ? Math.min(100, Math.round((totalCollected / Number(festival.targetDonation || 0)) * 100)) : 0,
+      },
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -104,50 +101,20 @@ exports.getFestivalBySlug = async (req, res) => {
 exports.createFestival = async (req, res) => {
   try {
     const { title, bannerUrl, history, importance, startDate, endDate, targetDonation } = req.body;
-
     const slug = slugify(title);
 
-    if (!isMongoConnected()) {
-      const festival = {
-        _id: `festival-${Date.now()}`,
-        title,
-        slug,
-        bannerUrl: bannerUrl || '/assets/image.png',
-        history,
-        importance,
-        startDate,
-        endDate,
-        targetDonation: Number(targetDonation || 0),
-        collectedDonation: 0,
-        schedule: [],
-        liveUpdates: [],
-        sponsors: [],
-        videos: []
-      };
-      fallbackFestivals.push(festival);
-      return res.status(201).json({ success: true, data: festival });
-    }
-
-    const slugExists = await Festival.findOne({ slug });
-    if (slugExists) {
+    const existing = await query('SELECT id FROM festivals WHERE slug = ? LIMIT 1', [slug]);
+    if (existing.length) {
       return res.status(400).json({ success: false, message: 'A festival with a similar title already exists' });
     }
 
-    const festival = new Festival({
-      title,
-      slug,
-      bannerUrl,
-      history,
-      importance,
-      startDate,
-      endDate,
-      targetDonation
-    });
+    const result = await query(
+      'INSERT INTO festivals (title, slug, image_url, short_description, description, start_date, end_date, target_donation, schedule_json, sponsors_json, live_updates_json, is_active, is_featured, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, NOW(), NOW())',
+      [title, slug, bannerUrl || '/assets/image.png', history || '', importance || '', startDate || null, endDate || null, Number(targetDonation || 0), JSON.stringify([]), JSON.stringify([]), JSON.stringify([])]
+    );
 
-    await festival.save();
-    await logAction(req.user._id, 'Create Festival', `Created festival ${festival.title}`, req);
-
-    // Clear festival cache
+    const festival = normalizeFestival({ id: result.insertId, title, slug, image_url: bannerUrl || '/assets/image.png', short_description: history || '', description: importance || '', start_date: startDate || null, end_date: endDate || null, target_donation: Number(targetDonation || 0), is_active: 1, is_featured: 0, schedule_json: '[]', sponsors_json: '[]', live_updates_json: '[]' });
+    await logAction(req.user.id, 'Create Festival', `Created festival ${title}`, req);
     clearCache('festivals');
 
     res.status(201).json({ success: true, data: festival });
@@ -161,46 +128,47 @@ exports.createFestival = async (req, res) => {
 // @access  Private (Admins)
 exports.updateFestival = async (req, res) => {
   try {
-    if (!isMongoConnected()) {
-      const festival = fallbackFestivals.find(f => f._id === req.params.id);
-      if (!festival) {
-        return res.status(404).json({ success: false, message: 'Festival not found' });
-      }
-      const updateableFields = ['title', 'bannerUrl', 'history', 'importance', 'startDate', 'endDate', 'targetDonation', 'videos'];
-      updateableFields.forEach(field => {
-        if (req.body[field] !== undefined) {
-          festival[field] = req.body[field];
-        }
-      });
-      if (req.body.title) {
-        festival.slug = slugify(req.body.title);
-      }
-      return res.json({ success: true, data: festival });
-    }
-
-    const festival = await Festival.findById(req.params.id);
-    if (!festival) {
+    const rows = await query('SELECT * FROM festivals WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!rows.length) {
       return res.status(404).json({ success: false, message: 'Festival not found' });
     }
 
-    const updateableFields = ['title', 'bannerUrl', 'history', 'importance', 'startDate', 'endDate', 'targetDonation', 'videos'];
-    updateableFields.forEach(field => {
-      if (req.body[field] !== undefined) {
-        festival[field] = req.body[field];
+    const festival = rows[0];
+    const updateableFields = [
+      ['title', 'title'],
+      ['bannerUrl', 'image_url'],
+      ['history', 'short_description'],
+      ['importance', 'description'],
+      ['startDate', 'start_date'],
+      ['endDate', 'end_date'],
+      ['targetDonation', 'target_donation'],
+    ];
+
+    const fields = [];
+    const values = [];
+
+    updateableFields.forEach(([inputKey, dbKey]) => {
+      if (req.body[inputKey] !== undefined) {
+        fields.push(`${dbKey} = ?`);
+        values.push(req.body[inputKey]);
       }
     });
 
     if (req.body.title) {
-      festival.slug = slugify(req.body.title);
+      fields.push('slug = ?');
+      values.push(slugify(req.body.title));
     }
 
-    await festival.save();
-    await logAction(req.user._id, 'Update Festival', `Updated festival ${festival.title}`, req);
+    if (fields.length) {
+      values.push(req.params.id);
+      await query(`UPDATE festivals SET ${fields.join(', ')} WHERE id = ?`, values);
+    }
 
-    // Clear festival cache
+    await logAction(req.user.id, 'Update Festival', `Updated festival ${festival.title}`, req);
     clearCache('festivals');
 
-    res.json({ success: true, data: festival });
+    const updatedRows = await query('SELECT * FROM festivals WHERE id = ? LIMIT 1', [req.params.id]);
+    res.json({ success: true, data: updatedRows[0] });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -211,24 +179,13 @@ exports.updateFestival = async (req, res) => {
 // @access  Private (Admins)
 exports.deleteFestival = async (req, res) => {
   try {
-    if (!isMongoConnected()) {
-      const idx = fallbackFestivals.findIndex(f => f._id === req.params.id);
-      if (idx === -1) {
-        return res.status(404).json({ success: false, message: 'Festival not found' });
-      }
-      fallbackFestivals.splice(idx, 1);
-      return res.json({ success: true, message: 'Festival removed successfully' });
-    }
-
-    const festival = await Festival.findById(req.params.id);
-    if (!festival) {
+    const rows = await query('SELECT title FROM festivals WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!rows.length) {
       return res.status(404).json({ success: false, message: 'Festival not found' });
     }
 
-    await festival.deleteOne();
-    await logAction(req.user._id, 'Delete Festival', `Deleted festival ${festival.title}`, req);
-
-    // Clear festival cache
+    await query('DELETE FROM festivals WHERE id = ?', [req.params.id]);
+    await logAction(req.user.id, 'Delete Festival', `Deleted festival ${rows[0].title}`, req);
     clearCache('festivals');
 
     res.json({ success: true, message: 'Festival removed successfully' });
@@ -243,25 +200,19 @@ exports.deleteFestival = async (req, res) => {
 exports.addLiveUpdate = async (req, res) => {
   try {
     const { content, isPinned } = req.body;
-
-    if (!isMongoConnected()) {
-      const festival = fallbackFestivals.find(f => f._id === req.params.id);
-      if (!festival) {
-        return res.status(404).json({ success: false, message: 'Festival not found' });
-      }
-      festival.liveUpdates.unshift({ content, isPinned: !!isPinned, time: new Date().toISOString() });
-      return res.json({ success: true, data: festival.liveUpdates });
-    }
-
-    const festival = await Festival.findById(req.params.id);
-    if (!festival) {
+    const festivalRows = await query('SELECT id, schedule_json, sponsors_json, live_updates_json FROM festivals WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!festivalRows.length) {
       return res.status(404).json({ success: false, message: 'Festival not found' });
     }
 
-    festival.liveUpdates.unshift({ content, isPinned });
-    await festival.save();
+    const current = festivalRows[0];
+    const liveUpdates = parseJsonField(current.live_updates_json);
+    liveUpdates.unshift({ content, isPinned: !!isPinned, time: new Date().toISOString() });
 
-    res.json({ success: true, data: festival.liveUpdates });
+    await query('UPDATE festivals SET live_updates_json = ? WHERE id = ?', [JSON.stringify(liveUpdates), req.params.id]);
+    await logAction(req.user.id, 'Add Festival Live Update', `Added live update to festival ${req.params.id}`, req);
+
+    res.json({ success: true, data: liveUpdates });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -273,25 +224,19 @@ exports.addLiveUpdate = async (req, res) => {
 exports.addScheduleItem = async (req, res) => {
   try {
     const { time, title, description, location } = req.body;
-
-    if (!isMongoConnected()) {
-      const festival = fallbackFestivals.find(f => f._id === req.params.id);
-      if (!festival) {
-        return res.status(404).json({ success: false, message: 'Festival not found' });
-      }
-      festival.schedule.push({ time, title, description, location });
-      return res.json({ success: true, data: festival.schedule });
-    }
-
-    const festival = await Festival.findById(req.params.id);
-    if (!festival) {
+    const festivalRows = await query('SELECT id, schedule_json FROM festivals WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!festivalRows.length) {
       return res.status(404).json({ success: false, message: 'Festival not found' });
     }
 
-    festival.schedule.push({ time, title, description, location });
-    await festival.save();
+    const current = festivalRows[0];
+    const schedule = parseJsonField(current.schedule_json);
+    schedule.push({ time, title, description, location });
 
-    res.json({ success: true, data: festival.schedule });
+    await query('UPDATE festivals SET schedule_json = ? WHERE id = ?', [JSON.stringify(schedule), req.params.id]);
+    await logAction(req.user.id, 'Add Festival Schedule', `Added schedule item to festival ${req.params.id}`, req);
+
+    res.json({ success: true, data: schedule });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -303,25 +248,19 @@ exports.addScheduleItem = async (req, res) => {
 exports.addSponsor = async (req, res) => {
   try {
     const { name, logoUrl } = req.body;
-
-    if (!isMongoConnected()) {
-      const festival = fallbackFestivals.find(f => f._id === req.params.id);
-      if (!festival) {
-        return res.status(404).json({ success: false, message: 'Festival not found' });
-      }
-      festival.sponsors.push({ name, logoUrl });
-      return res.json({ success: true, data: festival.sponsors });
-    }
-
-    const festival = await Festival.findById(req.params.id);
-    if (!festival) {
+    const festivalRows = await query('SELECT id, sponsors_json FROM festivals WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!festivalRows.length) {
       return res.status(404).json({ success: false, message: 'Festival not found' });
     }
 
-    festival.sponsors.push({ name, logoUrl });
-    await festival.save();
+    const current = festivalRows[0];
+    const sponsors = parseJsonField(current.sponsors_json);
+    sponsors.push({ name, logoUrl });
 
-    res.json({ success: true, data: festival.sponsors });
+    await query('UPDATE festivals SET sponsors_json = ? WHERE id = ?', [JSON.stringify(sponsors), req.params.id]);
+    await logAction(req.user.id, 'Add Festival Sponsor', `Added sponsor to festival ${req.params.id}`, req);
+
+    res.json({ success: true, data: sponsors });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

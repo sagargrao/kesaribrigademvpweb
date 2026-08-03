@@ -38,14 +38,14 @@ POST /auth/register
 ```json
 {
   "success": true,
-  "message": "Registration submitted, pending Admin approval",
+  "message": "Registration submitted successfully. Your member ID has been generated instantly.",
   "data": {
     "id": "string",
     "name": "string",
     "phone": "string",
     "role": "Member",
-    "status": "Pending",
-    "memberId": null
+    "status": "Approved",
+    "memberId": "KBMVP-000001"
   }
 }
 ```

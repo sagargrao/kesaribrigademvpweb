@@ -5,7 +5,7 @@ const bcrypt = require('bcryptjs');
  * User / Member model
  * Per spec: Initial registration requires ONLY Full Name + Mobile Number.
  * All other fields are optional and can be completed later via profile update.
- * Member ID is auto-generated on admin approval in format: KBMVP-2026-000001
+ * Member ID is auto-generated immediately at registration in format: KBMVP-000001
  */
 const UserSchema = new mongoose.Schema({
   // ── Required on registration ──

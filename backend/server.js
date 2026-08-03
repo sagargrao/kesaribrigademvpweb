@@ -105,6 +105,8 @@ app.use('/api/chanda', require('./routes/chandaRoutes'));
 app.use('/api/dashboard', require('./routes/dashboardRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/settings', require('./routes/settingsRoutes'));
+app.use('/api/house-collection', require('./routes/houseCollectionRoutes'));
+app.use('/api/festival-expenses', require('./routes/festivalExpenseRoutes'));
 
 // Serve static frontend files (SPA Mode)
 const frontendDir = path.join(__dirname, '..', 'frontend');

@@ -1,12 +1,9 @@
-const Donation = require('../models/Donation');
-const Festival = require('../models/Festival');
-const AuditLog = require('../models/AuditLog');
-const { isMongoConnected, fallbackDonations, createMockDonation, createMockChanda, getMockPublicDonations } = require('../utils/mockStore');
+const { query } = require('../config/db');
 
 const logAction = async (userId, action, details, req) => {
   try {
     const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
-    await AuditLog.create({ userId, action, details, ipAddress });
+    await query('INSERT INTO audit_logs (admin_id, action, entity_type, details, created_at) VALUES (?, ?, ?, ?, NOW())', [userId, action, 'donation', `${details} | IP: ${ipAddress}`]);
   } catch (err) {
     console.error(err);
   }
@@ -15,10 +12,8 @@ const logAction = async (userId, action, details, req) => {
 // Generate unique receipt numbers
 const generateReceiptNumber = async () => {
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const count = await Donation.countDocuments({
-    receiptNumber: { $regex: new RegExp(`^REC-${dateStr}-\\d+$`) }
-  });
-  const seq = (count + 1).toString().padStart(4, '0');
+  const rows = await query('SELECT COUNT(*) AS count FROM donations WHERE receipt_number LIKE ?', [`REC-${dateStr}-%`]);
+  const seq = (Number(rows[0].count) + 1).toString().padStart(4, '0');
   return `REC-${dateStr}-${seq}`;
 };
 
@@ -29,28 +24,16 @@ exports.createDonation = async (req, res) => {
   try {
     const { donorName, amount, paymentMode, transactionId, festivalId, phone, consentPublish, remarks } = req.body;
 
-    if (!isMongoConnected()) {
-      const entry = createMockDonation({ donorName, amount, paymentMode, transactionId, festivalId, phone, consentPublish, remarks });
-      return res.status(201).json({ success: true, message: 'Donation logged successfully, pending validation', data: entry });
-    }
-
     if (paymentMode === 'Cash') {
       return res.status(400).json({ success: false, message: 'Cash donations must be logged by an authorized collector' });
     }
 
-    const donation = new Donation({
-      donorName,
-      amount,
-      paymentMode,
-      transactionId,
-      status: 'Pending',
-      festivalId: festivalId || null,
-      phone,
-      consentPublish: consentPublish !== undefined ? consentPublish : true,
-      remarks
-    });
+    const result = await query(
+      'INSERT INTO donations (donor_name, donor_phone, amount, payment_mode, transaction_id, status, festival_id, remarks, consent_publish, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())',
+      [donorName, phone || null, Number(amount || 0), paymentMode, transactionId || null, 'Pending', festivalId || null, remarks || null, consentPublish !== undefined ? (consentPublish ? 1 : 0) : 1]
+    );
 
-    await donation.save();
+    const donation = { id: result.insertId, donorName, phone, amount: Number(amount || 0), paymentMode, transactionId, status: 'Pending', festivalId: festivalId || null, remarks, consentPublish: consentPublish !== undefined ? consentPublish : true };
     res.status(201).json({ success: true, message: 'Donation logged successfully, pending validation', data: donation });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -63,38 +46,15 @@ exports.createDonation = async (req, res) => {
 exports.createChanda = async (req, res) => {
   try {
     const { donorName, amount, village, street, phone, remarks, festivalId } = req.body;
-
-    if (!isMongoConnected()) {
-      const donation = createMockChanda({ donorName, amount, village, street, phone, remarks, festivalId });
-      return res.status(201).json({ success: true, message: 'Chanda logged and receipt generated', data: donation });
-    }
-
     const receiptNumber = await generateReceiptNumber();
 
-    const donation = new Donation({
-      donorName,
-      amount,
-      paymentMode: 'Cash',
-      receiptNumber,
-      status: 'Approved', // Auto-approved as it is received directly by collector
-      collectorId: req.user._id,
-      festivalId: festivalId || null,
-      village,
-      street,
-      phone,
-      remarks,
-      consentPublish: true
-    });
+    const result = await query(
+      'INSERT INTO donations (donor_name, donor_phone, amount, payment_mode, receipt_number, status, festival_id, village, street, remarks, consent_publish, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())',
+      [donorName, phone || null, Number(amount || 0), 'Cash', receiptNumber, 'Approved', festivalId || null, village || null, street || null, remarks || null, 1]
+    );
 
-    await donation.save();
-
-    // If linked to a festival, increment the collected amount
-    if (festivalId) {
-      await Festival.findByIdAndUpdate(festivalId, { $inc: { collectedDonation: amount } });
-    }
-
-    await logAction(req.user._id, 'Chanda Collection', `Logged cash collection of ${amount} from ${donorName}. Receipt: ${receiptNumber}`, req);
-
+    const donation = { id: result.insertId, donorName, amount: Number(amount || 0), paymentMode: 'Cash', receiptNumber, status: 'Approved', festivalId: festivalId || null, village, street, phone, remarks, consentPublish: true };
+    await logAction(req.user.id, 'Chanda Collection', `Logged cash collection of ${amount} from ${donorName}. Receipt: ${receiptNumber}`, req);
     res.status(201).json({ success: true, message: 'Chanda logged and receipt generated', data: donation });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -106,44 +66,38 @@ exports.createChanda = async (req, res) => {
 // @access  Private (Admins / Finance Admin)
 exports.getDonationsAdmin = async (req, res) => {
   try {
-    if (!isMongoConnected()) {
-      const { search } = req.query;
-      let data = [...fallbackDonations];
-
-      if (search) {
-        data = data.filter(item =>
-          item.donorName.toLowerCase().includes(search.toLowerCase()) ||
-          item.receiptNumber?.toLowerCase().includes(search.toLowerCase()) ||
-          item.transactionId?.toLowerCase().includes(search.toLowerCase()) ||
-          item.phone?.toLowerCase().includes(search.toLowerCase())
-        );
-      }
-
-      return res.json({ success: true, count: data.length, data });
-    }
-
-    const { search, paymentMode, status, village, collectorId, festivalId } = req.query;
-    const query = {};
+    const { search, paymentMode, status, village, festivalId } = req.query;
+    let sql = 'SELECT * FROM donations WHERE 1=1';
+    const params = [];
 
     if (search) {
-      query.$or = [
-        { donorName: { $regex: search, $options: 'i' } },
-        { receiptNumber: { $regex: search, $options: 'i' } },
-        { transactionId: { $regex: search, $options: 'i' } },
-        { phone: { $regex: search, $options: 'i' } }
-      ];
+      sql += ' AND (donor_name LIKE ? OR receipt_number LIKE ? OR transaction_id LIKE ? OR donor_phone LIKE ?)';
+      const term = `%${search}%`;
+      params.push(term, term, term, term);
     }
 
-    if (paymentMode) query.paymentMode = paymentMode;
-    if (status) query.status = status;
-    if (village) query.village = { $regex: village, $options: 'i' };
-    if (collectorId) query.collectorId = collectorId;
-    if (festivalId) query.festivalId = festivalId;
+    if (paymentMode) {
+      sql += ' AND payment_mode = ?';
+      params.push(paymentMode);
+    }
 
-    const donations = await Donation.find(query)
-      .populate('collectorId', 'name phone')
-      .populate('festivalId', 'title')
-      .sort({ date: -1 });
+    if (status) {
+      sql += ' AND status = ?';
+      params.push(status);
+    }
+
+    if (village) {
+      sql += ' AND village LIKE ?';
+      params.push(`%${village}%`);
+    }
+
+    if (festivalId) {
+      sql += ' AND festival_id = ?';
+      params.push(festivalId);
+    }
+
+    sql += ' ORDER BY created_at DESC';
+    const donations = await query(sql, params);
 
     res.json({ success: true, count: donations.length, data: donations });
   } catch (error) {
@@ -156,47 +110,21 @@ exports.getDonationsAdmin = async (req, res) => {
 // @access  Private (Admins / Finance Admin)
 exports.approveDonation = async (req, res) => {
   try {
-    if (!isMongoConnected()) {
-      const donation = fallbackDonations.find(d => d._id === req.params.id);
-      if (!donation) {
-        return res.status(404).json({ success: false, message: 'Donation not found' });
-      }
-      if (donation.status === 'Approved') {
-        return res.status(400).json({ success: false, message: 'Donation already approved' });
-      }
-      donation.status = 'Approved';
-      const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const seq = (fallbackDonations.length + 1).toString().padStart(4, '0');
-      donation.receiptNumber = `REC-${dateStr}-${seq}`;
-      
-      if (donation.festivalId) {
-        const fest = fallbackFestivals.find(f => f._id === donation.festivalId);
-        if (fest) fest.collectedDonation = (fest.collectedDonation || 0) + donation.amount;
-      }
-      return res.json({ success: true, message: 'Donation approved and receipt generated', data: donation });
-    }
-
-    const donation = await Donation.findById(req.params.id);
-    if (!donation) {
+    const rows = await query('SELECT * FROM donations WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!rows.length) {
       return res.status(404).json({ success: false, message: 'Donation not found' });
     }
 
+    const donation = rows[0];
     if (donation.status === 'Approved') {
       return res.status(400).json({ success: false, message: 'Donation already approved' });
     }
 
-    donation.status = 'Approved';
-    donation.receiptNumber = await generateReceiptNumber();
-    await donation.save();
+    const receiptNumber = await generateReceiptNumber();
+    await query('UPDATE donations SET status = ?, receipt_number = ? WHERE id = ?', ['Approved', receiptNumber, req.params.id]);
+    await logAction(req.user.id, 'Approve Donation', `Approved online donation of ${donation.amount} from ${donation.donor_name}`, req);
 
-    // If linked to a festival, increment the collected amount
-    if (donation.festivalId) {
-      await Festival.findByIdAndUpdate(donation.festivalId, { $inc: { collectedDonation: donation.amount } });
-    }
-
-    await logAction(req.user._id, 'Approve Donation', `Approved online donation of ${donation.amount} from ${donation.donorName}`, req);
-
-    res.json({ success: true, message: 'Donation approved and receipt generated', data: donation });
+    res.json({ success: true, message: 'Donation approved and receipt generated', data: { ...donation, status: 'Approved', receiptNumber } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -207,32 +135,10 @@ exports.approveDonation = async (req, res) => {
 // @access  Public
 exports.getPublicDonations = async (req, res) => {
   try {
-    if (!isMongoConnected()) {
-      const publicDonations = getMockPublicDonations();
-      return res.json({
-        success: true,
-        total: publicDonations.total,
-        data: publicDonations.data
-      });
-    }
+    const donations = await query('SELECT donor_name AS donorName, amount, payment_mode AS paymentMode, created_at AS date, remarks, festival_id AS festivalId FROM donations WHERE status = ? AND consent_publish = 1 ORDER BY created_at DESC LIMIT 50', ['Approved']);
+    const totalRows = await query('SELECT SUM(amount) AS total FROM donations WHERE status = ?', ['Approved']);
 
-    // Return approved donations where the user gave consent
-    const donations = await Donation.find({ status: 'Approved', consentPublish: true })
-      .select('donorName amount paymentMode date remarks festivalId')
-      .populate('festivalId', 'title')
-      .sort({ date: -1 })
-      .limit(50);
-
-    const totalCollected = await Donation.aggregate([
-      { $match: { status: 'Approved' } },
-      { $group: { _id: null, total: { $sum: '$amount' } } }
-    ]);
-
-    res.json({
-      success: true,
-      total: totalCollected[0] ? totalCollected[0].total : 0,
-      data: donations
-    });
+    res.json({ success: true, total: Number(totalRows[0].total || 0), data: donations });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -243,33 +149,23 @@ exports.getPublicDonations = async (req, res) => {
 // @access  Private (Admins / Finance Admin)
 exports.exportCSV = async (req, res) => {
   try {
-    let dataToExport = [];
-    if (!isMongoConnected()) {
-      dataToExport = fallbackDonations;
-    } else {
-      dataToExport = await Donation.find()
-        .populate('collectorId', 'name')
-        .populate('festivalId', 'title')
-        .sort({ date: -1 });
-    }
+    const dataToExport = await query('SELECT * FROM donations ORDER BY created_at DESC');
 
     let csvContent = 'Receipt Number,Donor Name,Amount,Payment Mode,Transaction ID,Status,Village,Street,Phone,Collector,Festival,Remarks,Date\n';
-    
     dataToExport.forEach(d => {
-      const receipt = d.receiptNumber || '';
-      const name = `"${d.donorName.replace(/"/g, '""')}"`;
+      const receipt = d.receipt_number || '';
+      const name = `"${(d.donor_name || '').replace(/"/g, '""')}"`;
       const amount = d.amount;
-      const mode = d.paymentMode;
-      const txId = d.transactionId || '';
+      const mode = d.payment_mode;
+      const txId = d.transaction_id || '';
       const status = d.status;
       const village = `"${(d.village || '').replace(/"/g, '""')}"`;
       const street = `"${(d.street || '').replace(/"/g, '""')}"`;
-      const phone = d.phone || '';
-      const collector = d.collectorId ? (typeof d.collectorId === 'object' ? `"${d.collectorId.name.replace(/"/g, '""')}"` : d.collectorId) : '';
-      const festival = d.festivalId ? (typeof d.festivalId === 'object' ? `"${d.festivalId.title.replace(/"/g, '""')}"` : d.festivalId) : '';
+      const phone = d.donor_phone || '';
+      const collector = '';
+      const festival = d.festival_id || '';
       const remarks = `"${(d.remarks || '').replace(/"/g, '""')}"`;
-      const date = typeof d.date === 'string' ? d.date : d.date.toISOString();
-
+      const date = d.created_at || '';
       csvContent += `${receipt},${name},${amount},${mode},${txId},${status},${village},${street},${phone},${collector},${festival},${remarks},${date}\n`;
     });
 

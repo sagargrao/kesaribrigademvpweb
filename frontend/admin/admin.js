@@ -4,9 +4,9 @@
    Completely separate from public frontend app.js
 ===================================================== */
 
-const API = (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
-  ? "http://127.0.0.1:5000/api"
-  : `${window.location.origin}/api`;
+const API = (window.location.origin && window.location.origin !== "null")
+  ? `${window.location.origin}/api`
+  : "http://127.0.0.1:5000/api";
 
 // Admin roles that are allowed to access this panel
 const ADMIN_ROLES = ["Super Admin","Festival Admin","Finance Admin","Media Admin","Volunteer Coordinator","Committee"];
@@ -155,19 +155,21 @@ function activateTab(tab) {
   if (pane) pane.classList.add("active");
 
   switch (tab) {
-    case "overview":   loadOverview();   break;
-    case "members":    loadMembers();    break;
-    case "volunteers": loadVolunteers(); break;
-    case "festivals":  loadFestivals();  break;
-    case "gallery":    loadGallery();    break;
-    case "news":       loadNews();       break;
-    case "donations":  loadDonations();  break;
-    case "chanda":     loadChanda();     break;
-    case "feedback":   loadFeedback();   break;
-    case "committee":  loadCommittee();  break;
-    case "sponsors":   loadSponsors();   break;
-    case "settings":   loadSettings();   break;
-    case "audit":      loadAudit();      break;
+    case "overview":          loadOverview();          break;
+    case "members":           loadMembers();           break;
+    case "volunteers":        loadVolunteers();        break;
+    case "festivals":         loadFestivals();         break;
+    case "gallery":           loadGallery();           break;
+    case "news":              loadNews();              break;
+    case "donations":         loadDonations();         break;
+    case "chanda":            loadChanda();            break;
+    case "feedback":          loadFeedback();          break;
+    case "committee":         loadCommittee();         break;
+    case "sponsors":          loadSponsors();          break;
+    case "house-collection":  loadHouseCollections();  break;
+    case "festival-expenses": loadFestivalExpenses();  break;
+    case "settings":          loadSettings();          break;
+    case "audit":             loadAudit();             break;
   }
 }
 
@@ -709,6 +711,246 @@ async function loadChanda() {
 }
 
 /* =====================================================
+   MVP HOUSE COLLECTION
+===================================================== */
+let houseCollectionList = [];
+
+async function loadHouseCollections() {
+  const tbody = document.getElementById("tbl-house-collection");
+  const summaryWrap = document.getElementById("houseCollectionSummary");
+  tbody.innerHTML = loadingRow(10);
+  try {
+    const [summaryRes, listRes] = await Promise.all([
+      apiFetch("/house-collection/summary"),
+      apiFetch("/house-collection")
+    ]);
+    const summary = summaryRes.data || {};
+    renderSummaryCards(summaryWrap, [
+      { label: "Target", value: "₹" + Number(summary.totalTarget || 0).toLocaleString("en-IN") },
+      { label: "Paid", value: "₹" + Number(summary.totalPaid || 0).toLocaleString("en-IN") },
+      { label: "Balance", value: "₹" + Number(summary.totalBalance || 0).toLocaleString("en-IN") },
+      { label: "Pending", value: Number(summary.pendingCount || 0) },
+    ]);
+
+    houseCollectionList = listRes.data || [];
+    if (!houseCollectionList.length) { tbody.innerHTML = emptyRow(10, "No house collection records yet"); return; }
+    tbody.innerHTML = houseCollectionList.map(h => `<tr>
+      <td>${h.houseNumber || "—"}</td>
+      <td>${h.houseOwnerName || "—"}</td>
+      <td>${h.village || "—"}</td>
+      <td>${h.festival || "—"}</td>
+      <td>₹${Number(h.collectionTarget || 0).toLocaleString("en-IN")}</td>
+      <td>₹${Number(h.amountPaid || 0).toLocaleString("en-IN")}</td>
+      <td>₹${Number(h.balanceAmount || 0).toLocaleString("en-IN")}</td>
+      <td><span class="status-badge ${(h.paymentStatus || "Pending").toLowerCase()}">${h.paymentStatus || "Pending"}</span></td>
+      <td>${h.collectorName || "—"}</td>
+      <td>
+        <div class="action-cell">
+          <button class="btn-edit" onclick="openHouseCollectionEditModal('${h._id}')">Edit</button>
+          <button class="btn-delete" onclick="deleteHouseCollection('${h._id}')">Delete</button>
+        </div>
+      </td>
+    </tr>`).join("");
+  } catch (err) {
+    if (summaryWrap) summaryWrap.innerHTML = "";
+    tbody.innerHTML = emptyRow(10, err.message);
+  }
+}
+
+function openHouseCollectionModal() {
+  document.getElementById("houseCollectionModalTitle").textContent = "Add House Collection Record";
+  document.getElementById("houseCollectionSubmitBtn").textContent = "Add Record";
+  document.getElementById("house-collection-edit-id").value = "";
+  document.getElementById("houseCollectionForm").reset();
+  openModal("houseCollectionModal");
+}
+
+function openHouseCollectionEditModal(id) {
+  const h = houseCollectionList.find(x => x._id === id);
+  if (!h) return;
+  document.getElementById("houseCollectionModalTitle").textContent = "Edit House Collection Record";
+  document.getElementById("houseCollectionSubmitBtn").textContent = "Save Changes";
+  document.getElementById("house-collection-edit-id").value = h._id;
+  document.getElementById("hc-house-number").value = h.houseNumber || "";
+  document.getElementById("hc-house-owner").value = h.houseOwnerName || "";
+  document.getElementById("hc-village").value = h.village || "";
+  document.getElementById("hc-area").value = h.area || "";
+  document.getElementById("hc-festival").value = h.festival || "";
+  document.getElementById("hc-target").value = h.collectionTarget || 0;
+  document.getElementById("hc-paid").value = h.amountPaid || 0;
+  document.getElementById("hc-payment-date").value = h.paymentDate ? h.paymentDate.substring(0, 10) : "";
+  document.getElementById("hc-collector").value = h.collectorName || "";
+  document.getElementById("hc-remarks").value = h.remarks || "";
+  document.getElementById("hc-status").value = h.paymentStatus || "Pending";
+  openModal("houseCollectionModal");
+}
+
+async function submitHouseCollection(e) {
+  e.preventDefault();
+  const editId = document.getElementById("house-collection-edit-id").value;
+  const btn = document.getElementById("houseCollectionSubmitBtn");
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner-sm"></span> Saving...`;
+
+  const payload = {
+    houseNumber: document.getElementById("hc-house-number").value.trim(),
+    houseOwnerName: document.getElementById("hc-house-owner").value.trim(),
+    village: document.getElementById("hc-village").value.trim(),
+    area: document.getElementById("hc-area").value.trim(),
+    festival: document.getElementById("hc-festival").value.trim(),
+    collectionTarget: Number(document.getElementById("hc-target").value || 0),
+    amountPaid: Number(document.getElementById("hc-paid").value || 0),
+    paymentDate: document.getElementById("hc-payment-date").value,
+    collectorName: document.getElementById("hc-collector").value.trim(),
+    remarks: document.getElementById("hc-remarks").value.trim(),
+    paymentStatus: document.getElementById("hc-status").value,
+  };
+
+  try {
+    if (editId) {
+      await apiFetch("/house-collection/" + editId, "PUT", payload);
+      toast("House collection updated!", "success");
+    } else {
+      await apiFetch("/house-collection", "POST", payload);
+      toast("House collection record added!", "success");
+    }
+    closeModal("houseCollectionModal");
+    loadHouseCollections();
+  } catch (err) { toast(err.message, "error"); }
+  finally {
+    btn.disabled = false;
+    btn.innerHTML = editId ? "Save Changes" : "Add Record";
+  }
+}
+
+async function deleteHouseCollection(id) {
+  if (!confirm("Delete this collection record?")) return;
+  try {
+    await apiFetch("/house-collection/" + id, "DELETE");
+    toast("Deleted", "success");
+    loadHouseCollections();
+  } catch (err) { toast(err.message, "error"); }
+}
+
+/* =====================================================
+   FESTIVAL EXPENSES
+===================================================== */
+let festivalExpenseList = [];
+
+async function loadFestivalExpenses() {
+  const tbody = document.getElementById("tbl-festival-expenses");
+  const summaryWrap = document.getElementById("festivalExpenseSummary");
+  tbody.innerHTML = loadingRow(8);
+  try {
+    const [summaryRes, listRes] = await Promise.all([
+      apiFetch("/festival-expenses/dashboard"),
+      apiFetch("/festival-expenses")
+    ]);
+    const summary = summaryRes.data || {};
+    renderSummaryCards(summaryWrap, [
+      { label: "Collection", value: "₹" + Number(summary.totalCollection || 0).toLocaleString("en-IN") },
+      { label: "Expenses", value: "₹" + Number(summary.totalExpenses || 0).toLocaleString("en-IN") },
+      { label: "Balance", value: "₹" + Number(summary.currentBalance || 0).toLocaleString("en-IN") },
+      { label: "Pending", value: "₹" + Number(summary.pendingExpenses || 0).toLocaleString("en-IN") },
+    ]);
+
+    festivalExpenseList = listRes.data || [];
+    if (!festivalExpenseList.length) { tbody.innerHTML = emptyRow(8, "No expense records yet"); return; }
+    tbody.innerHTML = festivalExpenseList.map(e => `<tr>
+      <td>${e.expenseTitle || "—"}</td>
+      <td>${e.category || "—"}</td>
+      <td>${e.festival || "—"}</td>
+      <td>${e.expenseDate ? new Date(e.expenseDate).toLocaleDateString("en-IN") : "—"}</td>
+      <td>₹${Number(e.amount || 0).toLocaleString("en-IN")}</td>
+      <td>${e.paidTo || "—"}</td>
+      <td>${e.billNumber || "—"}</td>
+      <td>
+        <div class="action-cell">
+          <button class="btn-edit" onclick="openFestivalExpenseEditModal('${e._id}')">Edit</button>
+          <button class="btn-delete" onclick="deleteFestivalExpense('${e._id}')">Delete</button>
+        </div>
+      </td>
+    </tr>`).join("");
+  } catch (err) {
+    if (summaryWrap) summaryWrap.innerHTML = "";
+    tbody.innerHTML = emptyRow(8, err.message);
+  }
+}
+
+function openFestivalExpenseModal() {
+  document.getElementById("festivalExpenseModalTitle").textContent = "Add Festival Expense";
+  document.getElementById("festivalExpenseSubmitBtn").textContent = "Add Expense";
+  document.getElementById("festival-expense-edit-id").value = "";
+  document.getElementById("festivalExpenseForm").reset();
+  openModal("festivalExpenseModal");
+}
+
+function openFestivalExpenseEditModal(id) {
+  const e = festivalExpenseList.find(x => x._id === id);
+  if (!e) return;
+  document.getElementById("festivalExpenseModalTitle").textContent = "Edit Festival Expense";
+  document.getElementById("festivalExpenseSubmitBtn").textContent = "Save Changes";
+  document.getElementById("festival-expense-edit-id").value = e._id;
+  document.getElementById("fe-title").value = e.expenseTitle || "";
+  document.getElementById("fe-category").value = e.category || "";
+  document.getElementById("fe-amount").value = e.amount || 0;
+  document.getElementById("fe-date").value = e.expenseDate ? e.expenseDate.substring(0, 10) : "";
+  document.getElementById("fe-paid-to").value = e.paidTo || "";
+  document.getElementById("fe-bill").value = e.billNumber || "";
+  document.getElementById("fe-receipt").value = e.receiptUrl || "";
+  document.getElementById("fe-description").value = e.description || "";
+  document.getElementById("fe-festival").value = e.festival || "";
+  document.getElementById("fe-payment-method").value = e.paymentMethod || "Cash";
+  openModal("festivalExpenseModal");
+}
+
+async function submitFestivalExpense(e) {
+  e.preventDefault();
+  const editId = document.getElementById("festival-expense-edit-id").value;
+  const btn = document.getElementById("festivalExpenseSubmitBtn");
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner-sm"></span> Saving...`;
+
+  const payload = {
+    expenseTitle: document.getElementById("fe-title").value.trim(),
+    category: document.getElementById("fe-category").value.trim(),
+    amount: Number(document.getElementById("fe-amount").value || 0),
+    expenseDate: document.getElementById("fe-date").value,
+    paidTo: document.getElementById("fe-paid-to").value.trim(),
+    billNumber: document.getElementById("fe-bill").value.trim(),
+    receiptUrl: document.getElementById("fe-receipt").value.trim(),
+    description: document.getElementById("fe-description").value.trim(),
+    festival: document.getElementById("fe-festival").value.trim(),
+    paymentMethod: document.getElementById("fe-payment-method").value,
+  };
+
+  try {
+    if (editId) {
+      await apiFetch("/festival-expenses/" + editId, "PUT", payload);
+      toast("Expense updated!", "success");
+    } else {
+      await apiFetch("/festival-expenses", "POST", payload);
+      toast("Expense added!", "success");
+    }
+    closeModal("festivalExpenseModal");
+    loadFestivalExpenses();
+  } catch (err) { toast(err.message, "error"); }
+  finally {
+    btn.disabled = false;
+    btn.innerHTML = editId ? "Save Changes" : "Add Expense";
+  }
+}
+
+async function deleteFestivalExpense(id) {
+  if (!confirm("Delete this expense record?")) return;
+  try {
+    await apiFetch("/festival-expenses/" + id, "DELETE");
+    toast("Deleted", "success");
+    loadFestivalExpenses();
+  } catch (err) { toast(err.message, "error"); }
+}
+
+/* =====================================================
    FEEDBACK
 ===================================================== */
 async function loadFeedback() {
@@ -858,6 +1100,18 @@ async function loadAudit() {
 ===================================================== */
 function openModal(id)  { const m = document.getElementById(id); if (m) m.classList.add("open"); }
 function closeModal(id) { const m = document.getElementById(id); if (m) m.classList.remove("open"); }
+function renderSummaryCards(container, items) {
+  if (!container) return;
+  container.innerHTML = items.map(item => `
+    <div class="metric-card">
+      <div class="metric-icon orange"><i class="bi bi-wallet2"></i></div>
+      <div>
+        <h3>${item.value}</h3>
+        <p>${item.label}</p>
+      </div>
+    </div>
+  `).join("");
+}
 
 /* =====================================================
    TABLE HELPERS

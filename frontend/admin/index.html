@@ -67,6 +67,8 @@
         <button class="sidebar-btn" data-tab="news"><i class="bi bi-newspaper"></i> News</button>
         <button class="sidebar-btn" data-tab="donations"><i class="bi bi-currency-rupee"></i> Donations</button>
         <button class="sidebar-btn" data-tab="chanda"><i class="bi bi-journal-richtext"></i> Chanda</button>
+        <button class="sidebar-btn" data-tab="house-collection"><i class="bi bi-house-door-fill"></i> MVP House Collection</button>
+        <button class="sidebar-btn" data-tab="festival-expenses"><i class="bi bi-wallet2"></i> Festival Expenses</button>
         <button class="sidebar-btn" data-tab="feedback"><i class="bi bi-chat-left-text-fill"></i> Feedback</button>
         <button class="sidebar-btn" data-tab="committee"><i class="bi bi-person-badge-fill"></i> Committee</button>
         <button class="sidebar-btn" data-tab="sponsors"><i class="bi bi-building"></i> Sponsors</button>
@@ -193,6 +195,42 @@
           <table class="admin-table full-table">
             <thead><tr><th>Collector</th><th>Total Collection</th><th>Receipts Issued</th></tr></thead>
             <tbody id="tbl-chanda"></tbody>
+          </table>
+        </div>
+
+        <!-- MVP HOUSE COLLECTION -->
+        <div class="tab-pane" id="pane-house-collection">
+          <div class="pane-header">
+            <h2 class="pane-title">MVP House Collection</h2>
+            <button class="btn-action" onclick="openHouseCollectionModal()"><i class="bi bi-plus-lg"></i> Add Record</button>
+          </div>
+          <div class="overview-tables">
+            <div class="table-card">
+              <h4>Collection Summary</h4>
+              <div id="houseCollectionSummary" class="metrics-grid"></div>
+            </div>
+          </div>
+          <table class="admin-table full-table">
+            <thead><tr><th>House</th><th>Owner</th><th>Village</th><th>Festival</th><th>Target</th><th>Paid</th><th>Balance</th><th>Status</th><th>Collector</th><th>Actions</th></tr></thead>
+            <tbody id="tbl-house-collection"></tbody>
+          </table>
+        </div>
+
+        <!-- FESTIVAL EXPENSES -->
+        <div class="tab-pane" id="pane-festival-expenses">
+          <div class="pane-header">
+            <h2 class="pane-title">Festival Expenses</h2>
+            <button class="btn-action" onclick="openFestivalExpenseModal()"><i class="bi bi-plus-lg"></i> Add Expense</button>
+          </div>
+          <div class="overview-tables">
+            <div class="table-card">
+              <h4>Expense Dashboard</h4>
+              <div id="festivalExpenseSummary" class="metrics-grid"></div>
+            </div>
+          </div>
+          <table class="admin-table full-table">
+            <thead><tr><th>Title</th><th>Category</th><th>Festival</th><th>Date</th><th>Amount</th><th>Paid To</th><th>Bill</th><th>Actions</th></tr></thead>
+            <tbody id="tbl-festival-expenses"></tbody>
           </table>
         </div>
 
@@ -411,6 +449,85 @@
   </div>
 
   <script src="/admin/admin.js"></script>
+
+  <!-- House Collection Modal -->
+  <div class="modal-overlay" id="houseCollectionModal" onclick="closeModal('houseCollectionModal')">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h3 id="houseCollectionModalTitle">Add House Collection Record</h3>
+        <button onclick="closeModal('houseCollectionModal')">&times;</button>
+      </div>
+      <form id="houseCollectionForm" onsubmit="submitHouseCollection(event)">
+        <input type="hidden" id="house-collection-edit-id">
+        <div class="form-row">
+          <div class="form-group"><label>House Number</label><input type="text" id="hc-house-number" class="form-input" placeholder="A-101"></div>
+          <div class="form-group"><label>Owner Name *</label><input type="text" id="hc-house-owner" class="form-input" required placeholder="Owner name"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Village</label><input type="text" id="hc-village" class="form-input" placeholder="Village name"></div>
+          <div class="form-group"><label>Area</label><input type="text" id="hc-area" class="form-input" placeholder="Area"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Festival</label><input type="text" id="hc-festival" class="form-input" placeholder="Festival name"></div>
+          <div class="form-group"><label>Collector</label><input type="text" id="hc-collector" class="form-input" placeholder="Collector name"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Target Amount</label><input type="number" id="hc-target" class="form-input" value="0" min="0"></div>
+          <div class="form-group"><label>Paid Amount</label><input type="number" id="hc-paid" class="form-input" value="0" min="0"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Payment Date</label><input type="date" id="hc-payment-date" class="form-input"></div>
+          <div class="form-group"><label>Status</label>
+            <select id="hc-status" class="form-input">
+              <option value="Pending">Pending</option>
+              <option value="Paid">Paid</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group"><label>Remarks</label><textarea id="hc-remarks" class="form-input" rows="2" placeholder="Optional notes"></textarea></div>
+        <button type="submit" class="btn-action" id="houseCollectionSubmitBtn">Add Record</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Festival Expense Modal -->
+  <div class="modal-overlay" id="festivalExpenseModal" onclick="closeModal('festivalExpenseModal')">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h3 id="festivalExpenseModalTitle">Add Festival Expense</h3>
+        <button onclick="closeModal('festivalExpenseModal')">&times;</button>
+      </div>
+      <form id="festivalExpenseForm" onsubmit="submitFestivalExpense(event)">
+        <input type="hidden" id="festival-expense-edit-id">
+        <div class="form-row">
+          <div class="form-group"><label>Expense Title *</label><input type="text" id="fe-title" class="form-input" required></div>
+          <div class="form-group"><label>Category</label><input type="text" id="fe-category" class="form-input" placeholder="Transport / Food"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Amount</label><input type="number" id="fe-amount" class="form-input" value="0" min="0"></div>
+          <div class="form-group"><label>Date</label><input type="date" id="fe-date" class="form-input"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Paid To</label><input type="text" id="fe-paid-to" class="form-input"></div>
+          <div class="form-group"><label>Bill Number</label><input type="text" id="fe-bill" class="form-input"></div>
+        </div>
+        <div class="form-group"><label>Receipt URL</label><input type="text" id="fe-receipt" class="form-input" placeholder="https://..."></div>
+        <div class="form-group"><label>Description</label><textarea id="fe-description" class="form-input" rows="2"></textarea></div>
+        <div class="form-row">
+          <div class="form-group"><label>Festival</label><input type="text" id="fe-festival" class="form-input" placeholder="Festival name"></div>
+          <div class="form-group"><label>Payment Method</label>
+            <select id="fe-payment-method" class="form-input">
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Cheque">Cheque</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn-action" id="festivalExpenseSubmitBtn">Add Expense</button>
+      </form>
+    </div>
+  </div>
 
   <!-- Committee Modal -->
   <div class="modal-overlay" id="committeeModal" onclick="closeModal('committeeModal')">

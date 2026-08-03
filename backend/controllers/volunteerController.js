@@ -1,12 +1,9 @@
-const Volunteer = require('../models/Volunteer');
-const Festival = require('../models/Festival');
-const AuditLog = require('../models/AuditLog');
-const { isMongoConnected, getMockVolunteerRegistrations, createMockVolunteer } = require('../utils/mockStore');
+const { query } = require('../config/db');
 
 const logAction = async (userId, action, details, req) => {
   try {
     const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
-    await AuditLog.create({ userId, action, details, ipAddress });
+    await query('INSERT INTO audit_logs (admin_id, action, entity_type, details, created_at) VALUES (?, ?, ?, ?, NOW())', [userId, action, 'volunteer', `${details} | IP: ${ipAddress}`]);
   } catch (err) {
     console.error(err);
   }
@@ -18,34 +15,23 @@ const logAction = async (userId, action, details, req) => {
 exports.registerVolunteer = async (req, res) => {
   try {
     const { festivalId, category } = req.body;
-
-    if (!isMongoConnected()) {
-      const volunteer = createMockVolunteer({ userId: req.user._id || req.user.id, festivalId, category });
-      return res.status(201).json({ success: true, message: 'Volunteer registration submitted successfully', data: volunteer });
-    }
-
-    const festival = await Festival.findById(festivalId);
-    if (!festival) {
+    const festivalRows = await query('SELECT title FROM festivals WHERE id = ? LIMIT 1', [festivalId]);
+    if (!festivalRows.length) {
       return res.status(404).json({ success: false, message: 'Festival not found' });
     }
 
-    // Check if already registered for this festival
-    const alreadyRegistered = await Volunteer.findOne({ userId: req.user._id, festivalId });
-    if (alreadyRegistered) {
+    const existingRows = await query('SELECT id FROM volunteers WHERE user_id = ? AND festival_id = ? LIMIT 1', [req.user.id, festivalId]);
+    if (existingRows.length) {
       return res.status(400).json({ success: false, message: 'You have already applied to volunteer for this festival' });
     }
 
-    const volunteer = new Volunteer({
-      userId: req.user._id,
-      festivalId,
-      category,
-      status: 'Pending'
-    });
+    const result = await query(
+      'INSERT INTO volunteers (user_id, festival_id, name, phone, email, skills, message, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())',
+      [req.user.id, festivalId, req.user.name || '', req.user.phone || '', req.user.email || '', '', '', 'Pending']
+    );
 
-    await volunteer.save();
-    await logAction(req.user._id, 'Volunteer Register', `Applied as volunteer for festival ${festival.title} in category ${category}`, req);
-
-    res.status(201).json({ success: true, message: 'Volunteer registration submitted successfully', data: volunteer });
+    await logAction(req.user.id, 'Volunteer Register', `Applied as volunteer for festival ${festivalRows[0].title} in category ${category}`, req);
+    res.status(201).json({ success: true, message: 'Volunteer registration submitted successfully', data: { id: result.insertId, festivalId, status: 'Pending' } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -56,13 +42,7 @@ exports.registerVolunteer = async (req, res) => {
 // @access  Private
 exports.getMyRegistrations = async (req, res) => {
   try {
-    if (!isMongoConnected()) {
-      const registrations = getMockVolunteerRegistrations(req.user._id || req.user.id);
-      return res.json({ success: true, data: registrations });
-    }
-
-    const registrations = await Volunteer.find({ userId: req.user._id })
-      .populate('festivalId', 'title startDate endDate bannerUrl');
+    const registrations = await query('SELECT * FROM volunteers WHERE user_id = ? ORDER BY created_at DESC', [req.user.id]);
     res.json({ success: true, data: registrations });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -74,8 +54,7 @@ exports.getMyRegistrations = async (req, res) => {
 // @access  Private (Admins / Volunteer Coordinators)
 exports.getFestivalVolunteers = async (req, res) => {
   try {
-    const volunteers = await Volunteer.find({ festivalId: req.params.festivalId })
-      .populate('userId', 'name phone email bloodGroup emergencyContact status');
+    const volunteers = await query('SELECT * FROM volunteers WHERE festival_id = ? ORDER BY created_at DESC', [req.params.festivalId]);
     res.json({ success: true, count: volunteers.length, data: volunteers });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -88,32 +67,38 @@ exports.getFestivalVolunteers = async (req, res) => {
 exports.updateVolunteer = async (req, res) => {
   try {
     const { status, assignedWork, reportingTime, markAttendance, certificateIssued } = req.body;
-    const volunteer = await Volunteer.findById(req.params.id);
+    const rows = await query('SELECT * FROM volunteers WHERE id = ? LIMIT 1', [req.params.id]);
 
-    if (!volunteer) {
+    if (!rows.length) {
       return res.status(404).json({ success: false, message: 'Volunteer entry not found' });
     }
 
-    if (status) volunteer.status = status;
-    if (assignedWork !== undefined) volunteer.assignedWork = assignedWork;
-    if (reportingTime !== undefined) volunteer.reportingTime = reportingTime;
-    if (certificateIssued !== undefined) volunteer.certificateIssued = certificateIssued;
+    const volunteer = rows[0];
+    const fields = [];
+    const values = [];
 
-    if (markAttendance) {
-      const today = new Date();
-      // Ensure we don't log multiple attendances for the exact same day
-      const alreadyLogged = volunteer.attendance.some(
-        date => date.toDateString() === today.toDateString()
-      );
-      if (!alreadyLogged) {
-        volunteer.attendance.push(today);
-      }
+    if (status) {
+      fields.push('status = ?');
+      values.push(status);
     }
 
-    await volunteer.save();
-    await logAction(req.user._id, 'Update Volunteer', `Modified volunteer record ${volunteer._id}`, req);
+    if (assignedWork !== undefined) {
+      fields.push('skills = ?');
+      values.push(assignedWork);
+    }
 
-    res.json({ success: true, message: 'Volunteer updated successfully', data: volunteer });
+    if (reportingTime !== undefined) {
+      fields.push('message = ?');
+      values.push(reportingTime);
+    }
+
+    if (fields.length) {
+      values.push(req.params.id);
+      await query(`UPDATE volunteers SET ${fields.join(', ')} WHERE id = ?`, values);
+    }
+
+    await logAction(req.user.id, 'Update Volunteer', `Modified volunteer record ${volunteer.id}`, req);
+    res.json({ success: true, message: 'Volunteer updated successfully', data: { ...volunteer, status: status || volunteer.status } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

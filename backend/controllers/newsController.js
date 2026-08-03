@@ -1,11 +1,9 @@
-const News = require('../models/News');
-const AuditLog = require('../models/AuditLog');
-const { isMongoConnected, fallbackNews } = require('../utils/mockStore');
+const { query } = require('../config/db');
 
 const logAction = async (userId, action, details, req) => {
   try {
     const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
-    await AuditLog.create({ userId, action, details, ipAddress });
+    await query('INSERT INTO audit_logs (admin_id, action, entity_type, details, created_at) VALUES (?, ?, ?, ?, NOW())', [userId, action, 'news', `${details} | IP: ${ipAddress}`]);
   } catch (err) {
     console.error(err);
   }
@@ -16,42 +14,24 @@ const logAction = async (userId, action, details, req) => {
 // @access  Public
 exports.getNews = async (req, res) => {
   try {
-    if (!isMongoConnected()) {
-      const { category, search } = req.query;
-      let data = [...fallbackNews];
-
-      if (category) {
-        data = data.filter(item => item.category === category);
-      }
-
-      if (search) {
-        data = data.filter(item =>
-          item.title.toLowerCase().includes(search.toLowerCase()) ||
-          item.content.toLowerCase().includes(search.toLowerCase())
-        );
-      }
-
-      data.sort((a, b) => Number(b.isPinned) - Number(a.isPinned) || new Date(b.createdAt) - new Date(a.createdAt));
-      return res.json({ success: true, count: data.length, data });
-    }
-
     const { category, search } = req.query;
-    const query = {};
+    let sql = 'SELECT * FROM news WHERE 1=1';
+    const params = [];
 
-    if (category) query.category = category;
-    if (search) {
-      query.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { content: { $regex: search, $options: 'i' } }
-      ];
+    if (category) {
+      sql += ' AND category_id = ?';
+      params.push(category);
     }
 
-    // Sort by pinned first, then by date descending
-    const news = await News.find(query)
-      .populate('authorId', 'name role')
-      .sort({ isPinned: -1, createdAt: -1 });
+    if (search) {
+      sql += ' AND (title LIKE ? OR content LIKE ?)';
+      const term = `%${search}%`;
+      params.push(term, term);
+    }
 
-    res.json({ success: true, count: news.length, data: news });
+    sql += ' ORDER BY is_published DESC, published_at DESC';
+    const rows = await query(sql, params);
+    res.json({ success: true, count: rows.length, data: rows });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -63,33 +43,13 @@ exports.getNews = async (req, res) => {
 exports.createNews = async (req, res) => {
   try {
     const { title, content, category, isPinned, imageUrl } = req.body;
+    const result = await query(
+      'INSERT INTO news (category_id, title, content, image_url, author_name, is_published, published_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW(), NOW())',
+      [category || null, title, content, imageUrl || null, req.user?.name || 'Admin', isPinned ? 1 : 1]
+    );
 
-    if (!isMongoConnected()) {
-      const news = {
-        _id: `news-${Date.now()}`,
-        title,
-        content,
-        category,
-        isPinned: isPinned || false,
-        imageUrl,
-        authorId: { name: req.user ? req.user.name : 'Admin', role: req.user ? req.user.role : 'Admin' },
-        createdAt: new Date().toISOString()
-      };
-      fallbackNews.unshift(news);
-      return res.status(201).json({ success: true, data: news });
-    }
-
-    const news = new News({
-      title,
-      content,
-      category,
-      isPinned: isPinned || false,
-      imageUrl,
-      authorId: req.user._id
-    });
-
-    await news.save();
-    await logAction(req.user._id, 'Create News', `Created news title: ${news.title}`, req);
+    const news = { id: result.insertId, title, content, category_id: category || null, image_url: imageUrl || null, author_name: req.user?.name || 'Admin', is_published: 1, published_at: new Date().toISOString() };
+    await logAction(req.user?.id || 0, 'Create News', `Created news title: ${title}`, req);
 
     res.status(201).json({ success: true, data: news });
   } catch (error) {
@@ -102,32 +62,36 @@ exports.createNews = async (req, res) => {
 // @access  Private (Admins / Media Admin)
 exports.updateNews = async (req, res) => {
   try {
-    if (!isMongoConnected()) {
-      const news = fallbackNews.find(n => n._id === req.params.id);
-      if (!news) {
-        return res.status(404).json({ success: false, message: 'News item not found' });
-      }
-      const fields = ['title', 'content', 'category', 'isPinned', 'imageUrl'];
-      fields.forEach(f => {
-        if (req.body[f] !== undefined) news[f] = req.body[f];
-      });
-      return res.json({ success: true, data: news });
-    }
-
-    const news = await News.findById(req.params.id);
-    if (!news) {
+    const rows = await query('SELECT * FROM news WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!rows.length) {
       return res.status(404).json({ success: false, message: 'News item not found' });
     }
 
-    const fields = ['title', 'content', 'category', 'isPinned', 'imageUrl'];
-    fields.forEach(f => {
-      if (req.body[f] !== undefined) news[f] = req.body[f];
+    const fields = [];
+    const values = [];
+    const mapping = [
+      ['title', 'title'],
+      ['content', 'content'],
+      ['category', 'category_id'],
+      ['isPinned', 'is_published'],
+      ['imageUrl', 'image_url'],
+    ];
+
+    mapping.forEach(([inputKey, dbKey]) => {
+      if (req.body[inputKey] !== undefined) {
+        fields.push(`${dbKey} = ?`);
+        values.push(req.body[inputKey]);
+      }
     });
 
-    await news.save();
-    await logAction(req.user._id, 'Update News', `Updated news title: ${news.title}`, req);
+    if (fields.length) {
+      values.push(req.params.id);
+      await query(`UPDATE news SET ${fields.join(', ')} WHERE id = ?`, values);
+    }
 
-    res.json({ success: true, data: news });
+    await logAction(req.user?.id || 0, 'Update News', `Updated news title: ${rows[0].title}`, req);
+    const updatedRows = await query('SELECT * FROM news WHERE id = ? LIMIT 1', [req.params.id]);
+    res.json({ success: true, data: updatedRows[0] });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -138,22 +102,13 @@ exports.updateNews = async (req, res) => {
 // @access  Private (Admins / Media Admin)
 exports.deleteNews = async (req, res) => {
   try {
-    if (!isMongoConnected()) {
-      const idx = fallbackNews.findIndex(n => n._id === req.params.id);
-      if (idx === -1) {
-        return res.status(404).json({ success: false, message: 'News item not found' });
-      }
-      fallbackNews.splice(idx, 1);
-      return res.json({ success: true, message: 'News item removed successfully' });
-    }
-
-    const news = await News.findById(req.params.id);
-    if (!news) {
+    const rows = await query('SELECT title FROM news WHERE id = ? LIMIT 1', [req.params.id]);
+    if (!rows.length) {
       return res.status(404).json({ success: false, message: 'News item not found' });
     }
 
-    await news.deleteOne();
-    await logAction(req.user._id, 'Delete News', `Deleted news title: ${news.title}`, req);
+    await query('DELETE FROM news WHERE id = ?', [req.params.id]);
+    await logAction(req.user?.id || 0, 'Delete News', `Deleted news title: ${rows[0].title}`, req);
 
     res.json({ success: true, message: 'News item removed successfully' });
   } catch (error) {
