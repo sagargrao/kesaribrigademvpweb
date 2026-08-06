@@ -737,6 +737,7 @@ async function loadHouseCollections() {
     tbody.innerHTML = houseCollectionList.map(h => `<tr>
       <td>${h.houseNumber || "—"}</td>
       <td>${h.houseOwnerName || "—"}</td>
+      <td>${h.transactionId || "—"}</td>
       <td>${h.village || "—"}</td>
       <td>${h.festival || "—"}</td>
       <td>₹${Number(h.collectionTarget || 0).toLocaleString("en-IN")}</td>
@@ -780,6 +781,7 @@ function openHouseCollectionEditModal(id) {
   document.getElementById("hc-paid").value = h.amountPaid || 0;
   document.getElementById("hc-payment-date").value = h.paymentDate ? h.paymentDate.substring(0, 10) : "";
   document.getElementById("hc-collector").value = h.collectorName || "";
+  document.getElementById("hc-transaction-id").value = h.transactionId || "";
   document.getElementById("hc-remarks").value = h.remarks || "";
   document.getElementById("hc-status").value = h.paymentStatus || "Pending";
   openModal("houseCollectionModal");
@@ -802,6 +804,7 @@ async function submitHouseCollection(e) {
     amountPaid: Number(document.getElementById("hc-paid").value || 0),
     paymentDate: document.getElementById("hc-payment-date").value,
     collectorName: document.getElementById("hc-collector").value.trim(),
+    transactionId: document.getElementById("hc-transaction-id").value.trim(),
     remarks: document.getElementById("hc-remarks").value.trim(),
     paymentStatus: document.getElementById("hc-status").value,
   };

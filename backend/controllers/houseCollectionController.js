@@ -44,6 +44,7 @@ const normalize = (row) => ({
   id: row.id,
   houseNumber: row.house_number,
   houseOwnerName: row.house_owner_name,
+  transactionId: row.transaction_id || row.transactionId || '',
   village: row.village,
   area: row.area,
   festival: row.festival,
@@ -89,6 +90,39 @@ exports.getHouseCollections = async (req, res) => {
   }
 };
 
+exports.getPublicHouseCollections = async (req, res) => {
+  try {
+    if (!isMongoConnected()) {
+      const data = fallbackHouseCollections.map((entry) => ({
+        houseNumber: entry.house_number,
+        houseOwnerName: entry.house_owner_name,
+        amountPaid: toNumber(entry.amount_paid),
+        transactionId: entry.transaction_id || '',
+        paymentStatus: entry.payment_status || 'Pending',
+        festival: entry.festival,
+      }));
+      return res.json({ success: true, count: data.length, data });
+    }
+
+    const rows = await query(
+      `SELECT house_number, house_owner_name, amount_paid, transaction_id, payment_status, festival
+       FROM house_collections
+       ORDER BY payment_date DESC, created_at DESC`
+    );
+    const data = rows.map((row) => ({
+      houseNumber: row.house_number,
+      houseOwnerName: row.house_owner_name,
+      amountPaid: toNumber(row.amount_paid),
+      transactionId: row.transaction_id || '',
+      paymentStatus: row.payment_status || 'Pending',
+      festival: row.festival,
+    }));
+    res.json({ success: true, count: data.length, data });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 exports.createHouseCollection = async (req, res) => {
   try {
     if (!isMongoConnected()) {
@@ -104,6 +138,7 @@ exports.createHouseCollection = async (req, res) => {
         collectorName,
         remarks,
         paymentStatus,
+        transactionId,
       } = req.body;
 
       const entry = {
@@ -118,7 +153,8 @@ exports.createHouseCollection = async (req, res) => {
         balance_amount: Number(collectionTarget || 0) - Number(amountPaid || 0),
         payment_date: paymentDate || null,
         collector_name: collectorName || req.user?.name || '',
-        remarks: remarks || '',
+          remarks: remarks || '',
+          transaction_id: transactionId || '',
         payment_status: paymentStatus || 'Pending',
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
@@ -139,14 +175,16 @@ exports.createHouseCollection = async (req, res) => {
       collectorName,
       remarks,
       paymentStatus,
+        transactionId,
     } = req.body;
 
     const balanceAmount = Number(collectionTarget || 0) - Number(amountPaid || 0);
+      const remarksWithTxn = (remarks || '') + (transactionId ? ` | Txn:${transactionId}` : '');
     const result = await query(
       `INSERT INTO house_collections
-      (house_number, house_owner_name, village, area, festival, collection_target, amount_paid, balance_amount, payment_date, collector_name, remarks, payment_status, created_by, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
-      [houseNumber || '', houseOwnerName || '', village || '', area || '', festival || '', Number(collectionTarget || 0), Number(amountPaid || 0), balanceAmount, paymentDate || null, collectorName || req.user?.name || '', remarks || '', paymentStatus || 'Pending', req.user?.id || null]
+      (house_number, house_owner_name, village, area, festival, collection_target, amount_paid, balance_amount, payment_date, collector_name, transaction_id, remarks, payment_status, created_by, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+        [houseNumber || '', houseOwnerName || '', village || '', area || '', festival || '', Number(collectionTarget || 0), Number(amountPaid || 0), balanceAmount, paymentDate || null, collectorName || req.user?.name || '', transactionId || '', remarksWithTxn || '', paymentStatus || 'Pending', req.user?.id || null]
     );
 
     const created = await query('SELECT * FROM house_collections WHERE id = ? LIMIT 1', [result.insertId]);
@@ -173,6 +211,7 @@ exports.updateHouseCollection = async (req, res) => {
         payment_date: req.body.paymentDate ?? current.payment_date,
         collector_name: req.body.collectorName ?? current.collector_name,
         remarks: req.body.remarks ?? current.remarks,
+        transaction_id: req.body.transactionId ?? current.transaction_id ?? '',
         payment_status: req.body.paymentStatus ?? current.payment_status,
         updated_at: new Date().toISOString(),
       });
@@ -184,6 +223,9 @@ exports.updateHouseCollection = async (req, res) => {
 
     const current = rows[0];
     const incoming = { ...current, ...req.body };
+    // Ensure transaction id is preserved; if provided, append to remarks for DB storage
+    incoming.transaction_id = req.body.transactionId || current.transaction_id || '';
+    incoming.remarks = (req.body.remarks ?? current.remarks ?? '') + (req.body.transactionId ? ` | Txn:${req.body.transactionId}` : '');
     const balanceAmount = Number(incoming.collection_target || current.collection_target || 0) - Number(incoming.amount_paid || current.amount_paid || 0);
 
     await query(
@@ -198,11 +240,12 @@ exports.updateHouseCollection = async (req, res) => {
         balance_amount = ?,
         payment_date = ?,
         collector_name = ?,
+        transaction_id = ?,
         remarks = ?,
         payment_status = ?,
         updated_at = NOW()
        WHERE id = ?`,
-      [incoming.house_number || '', incoming.house_owner_name || '', incoming.village || '', incoming.area || '', incoming.festival || '', Number(incoming.collection_target || 0), Number(incoming.amount_paid || 0), balanceAmount, incoming.payment_date || null, incoming.collector_name || '', incoming.remarks || '', incoming.payment_status || 'Pending', req.params.id]
+      [incoming.house_number || '', incoming.house_owner_name || '', incoming.village || '', incoming.area || '', incoming.festival || '', Number(incoming.collection_target || 0), Number(incoming.amount_paid || 0), balanceAmount, incoming.payment_date || null, incoming.collector_name || '', incoming.transaction_id || '', incoming.remarks || '', incoming.payment_status || 'Pending', req.params.id]
     );
 
     const updated = await query('SELECT * FROM house_collections WHERE id = ? LIMIT 1', [req.params.id]);

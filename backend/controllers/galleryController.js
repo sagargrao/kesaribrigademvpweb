@@ -1,4 +1,5 @@
-const { query } = require('../config/db');
+const { query, isMongoConnected } = require('../config/db');
+const { fallbackGalleryItems } = require('../utils/mockStore');
 
 const logAction = async (userId, action, details, req) => {
   try {
@@ -36,6 +37,40 @@ exports.createGalleryItem = async (req, res) => {
 // @access  Public
 exports.getGalleryItems = async (req, res) => {
   try {
+    if (!isMongoConnected()) {
+      let data = [...fallbackGalleryItems];
+      const { search, category, status, page = 1, limit = 20 } = req.query;
+
+      if (search) {
+        const term = search.toLowerCase();
+        data = data.filter((item) =>
+          item.title.toLowerCase().includes(term) ||
+          item.description.toLowerCase().includes(term)
+        );
+      }
+
+      if (category) {
+        data = data.filter((item) => item.category === category);
+      }
+
+      if (status) {
+        data = data.filter((item) => item.status === status);
+      }
+
+      data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      const offset = (Number(page) - 1) * Number(limit);
+      const pageItems = data.slice(offset, offset + Number(limit));
+
+      return res.json({
+        success: true,
+        count: pageItems.length,
+        total: data.length,
+        page: Number(page),
+        pages: Math.max(1, Math.ceil(data.length / Number(limit))),
+        data: pageItems
+      });
+    }
+
     const { search, category, status, page = 1, limit = 20 } = req.query;
     let sql = 'SELECT * FROM gallery WHERE 1=1';
     const params = [];

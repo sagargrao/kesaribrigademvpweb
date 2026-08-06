@@ -211,7 +211,7 @@
             </div>
           </div>
           <table class="admin-table full-table">
-            <thead><tr><th>House</th><th>Owner</th><th>Village</th><th>Festival</th><th>Target</th><th>Paid</th><th>Balance</th><th>Status</th><th>Collector</th><th>Actions</th></tr></thead>
+            <thead><tr><th>House</th><th>Owner</th><th>Txn ID</th><th>Village</th><th>Festival</th><th>Target</th><th>Paid</th><th>Balance</th><th>Status</th><th>Collector</th><th>Actions</th></tr></thead>
             <tbody id="tbl-house-collection"></tbody>
           </table>
         </div>
@@ -294,7 +294,7 @@
               </div>
               <div class="settings-card">
                 <h4><i class="bi bi-qr-code"></i> Donation Settings</h4>
-                <div class="form-group"><label>UPI ID</label><input type="text" id="s-upiid" class="form-input" placeholder="kesaribrigade@upi"></div>
+                <div class="form-group"><label>UPI ID</label><input type="text" id="s-upiid" class="form-input" placeholder="sagarjadhav91003@oksbi"></div>
                 <div class="form-group"><label>UPI QR Image URL</label><input type="text" id="s-upi-qr" class="form-input" placeholder="https://... (your QR image)"></div>
                 <div class="form-group"><label>Annual Welfare Target (₹)</label><input type="number" id="s-target" class="form-input" placeholder="500000"></div>
                 <div class="form-group"><label>Suggested Amounts (comma separated)</label><input type="text" id="s-suggested" class="form-input" placeholder="100,251,500,1001,2100,5000"></div>
@@ -483,6 +483,9 @@
               <option value="Paid">Paid</option>
             </select>
           </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Transaction ID</label><input type="text" id="hc-transaction-id" class="form-input" placeholder="Optional online txn id"></div>
         </div>
         <div class="form-group"><label>Remarks</label><textarea id="hc-remarks" class="form-input" rows="2" placeholder="Optional notes"></textarea></div>
         <button type="submit" class="btn-action" id="houseCollectionSubmitBtn">Add Record</button>

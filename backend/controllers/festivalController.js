@@ -1,5 +1,11 @@
-const { query } = require('../config/db');
+const { query, isMongoConnected } = require('../config/db');
 const { clearCache } = require('../middleware/cache');
+const {
+  fallbackFestivals,
+  fallbackDonations,
+  getMockFestivalBySlug,
+  getMockVolunteerRegistrations
+} = require('../utils/mockStore');
 
 const logAction = async (userId, action, details, req) => {
   try {
@@ -55,6 +61,14 @@ const normalizeFestival = (row) => ({
 // @access  Public
 exports.getFestivals = async (req, res) => {
   try {
+    if (!isMongoConnected()) {
+      return res.json({
+        success: true,
+        count: fallbackFestivals.length,
+        data: fallbackFestivals
+      });
+    }
+
     const festivals = await query('SELECT * FROM festivals ORDER BY start_date ASC, created_at DESC');
     const normalized = festivals.map(normalizeFestival);
     res.json({ success: true, count: normalized.length, data: normalized });
@@ -68,6 +82,29 @@ exports.getFestivals = async (req, res) => {
 // @access  Public
 exports.getFestivalBySlug = async (req, res) => {
   try {
+    if (!isMongoConnected()) {
+      const festival = getMockFestivalBySlug(req.params.slug);
+      if (!festival) {
+        return res.status(404).json({ success: false, message: 'Festival not found' });
+      }
+
+      const approvedDonations = fallbackDonations.filter((donation) => donation.status === 'Approved');
+      const totalCollected = approvedDonations.reduce((sum, donation) => sum + Number(donation.amount || 0), 0);
+      const volunteers = getMockVolunteerRegistrations(festival._id || festival.id || req.params.slug);
+
+      return res.json({
+        success: true,
+        data: festival,
+        volunteers,
+        donations: approvedDonations,
+        analytics: {
+          target: Number(festival.targetDonation || 0),
+          collected: totalCollected,
+          progressPercent: Number(festival.targetDonation || 0) > 0 ? Math.min(100, Math.round((totalCollected / Number(festival.targetDonation || 0)) * 100)) : 0,
+        },
+      });
+    }
+
     const festivalRows = await query('SELECT * FROM festivals WHERE slug = ? LIMIT 1', [req.params.slug]);
     if (!festivalRows.length) {
       return res.status(404).json({ success: false, message: 'Festival not found' });

@@ -28,6 +28,38 @@ let particles      = [];
 let galleryFilter  = "all";
 let festivalsFilter = "all";
 
+const DEMO_UPCOMING_FESTIVAL = {
+  _id: 'demo-fest-1',
+  slug: 'saffron-utsav',
+  title: 'Kesari Utsav 2026',
+  bannerUrl: '/assets/image.png',
+  importance: 'A grand cultural celebration with traditional processions, seva drives, and spiritual programs for every family.',
+  history: 'Experience the flagship Kesari Utsav with community seva, cultural performances, and youth unity initiatives.',
+  startDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+  endDate: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString()
+};
+const DEMO_ANNOUNCEMENT = [{
+  _id: 'demo-news-1',
+  title: 'Kesari Brigade Winter Registration Open',
+  content: 'Register now for the upcoming Kesari Utsav 2026. Volunteer slots, donation drives, and seva teams are being formed.',
+  category: 'Announcement',
+  createdAt: new Date().toISOString(),
+  isPinned: true,
+  authorId: { name: 'Committee' }
+}];
+const DEMO_TESTIMONIALS = [
+  { _id: 'demo-fb-1', content: 'The Kesari Brigade event was inspiring and beautifully organized. Proud to be part of it!', rating: 5, name: 'Ravi', type: 'Volunteer', isAnonymous: false },
+  { _id: 'demo-fb-2', content: 'I donated for the community fund and felt the transparency of the team. Excellent work!', rating: 5, name: 'Ananya', type: 'Donor', isAnonymous: false }
+];
+const DEMO_COMMITTEE = [
+  { _id: 'demo-cm-1', name: 'President', role: 'President', photo: '', phone: '', email: '', bio: 'Leading the Brigade with vision and discipline.', order: 1, isActive: true },
+  { _id: 'demo-cm-2', name: 'Secretary', role: 'General Secretary', photo: '', phone: '', email: '', bio: 'Coordinating programs, volunteers, and community outreach.', order: 2, isActive: true },
+  { _id: 'demo-cm-3', name: 'Treasurer', role: 'Finance Lead', photo: '', phone: '', email: '', bio: 'Managing donations, collections, and transparent disbursements.', order: 3, isActive: true }
+];
+const DEMO_SPONSORS = [
+  { _id: 'demo-sp-1', name: 'Kesari Patrons', logo: '', tier: 'Community', website: '' }
+];
+
 /* ── Views ── */
 const ALL_VIEWS = [
   "home","about","festivals","festival-detail","gallery",
@@ -117,18 +149,20 @@ function applySiteSettings() {
     if (el) { el.href = url || "#"; el.style.opacity = url ? "1" : "0.3"; }
   }
   // Donation UPI
-  if (s.upiId) {
-    setTextIfExists("upi-display-id", s.upiId);
-    const upiBar = document.getElementById("donation-info-bar");
-    const upiIdEl = document.getElementById("donation-upi-id");
-    if (upiBar && upiIdEl) {
-      upiIdEl.textContent = s.upiId;
-      upiBar.style.display = "block";
-    }
-    if (s.upiQrImageUrl) {
-      const qrEl = document.getElementById("donation-qr-img");
-      if (qrEl) qrEl.innerHTML = `<img src="${s.upiQrImageUrl}" alt="UPI QR" style="max-width:180px;border-radius:10px;border:2px solid gold;">`;
-    }
+  const donationUpi = s.upiId || "sagarjadhav91003@oksbi";
+  setTextIfExists("upi-display-id", donationUpi);
+  const upiBar = document.getElementById("donation-info-bar");
+  const upiIdEl = document.getElementById("donation-upi-id");
+  const donationPhoneEl = document.getElementById("donation-phone");
+  if (upiBar && upiIdEl) {
+    upiIdEl.textContent = donationUpi;
+    upiBar.style.display = "block";
+    if (donationPhoneEl) donationPhoneEl.textContent = s.donationPhone || "8105496075";
+  }
+  const qrEl = document.getElementById("donation-qr-img");
+  const qrUrl = s.upiQrImageUrl || '/uploads/image.png';
+  if (qrEl) {
+    qrEl.innerHTML = `<img src="${qrUrl}" alt="UPI QR" style="max-width:180px;border-radius:10px;border:2px solid gold;">`;
   }
   // Suggested amounts
   if (s.suggestedAmounts?.length) {
@@ -223,8 +257,6 @@ async function api(endpoint, method = "GET", body = null) {
 function initNavigation() {
   document.querySelectorAll(".nav-link").forEach(link => {
     link.addEventListener("click", () => {
-      document.querySelectorAll(".nav-link").forEach(l => l.classList.remove("active"));
-      link.classList.add("active");
       const menu = document.getElementById("navMenu");
       if (menu) menu.classList.remove("open");
     });
@@ -241,9 +273,19 @@ function navigateTo(page) {
   if (current) {
     current.style.display = "block";
     current.classList.add("active");
+    setActiveNav(page);
     window.scrollTo({ top: 0, behavior: "smooth" });
     onPageLoad(page);
   }
+}
+
+function setActiveNav(page) {
+  document.querySelectorAll(".nav-link").forEach(link => {
+    const href = link.getAttribute("href") || "";
+    const onclick = link.getAttribute("onclick") || "";
+    const matchesPage = href === `#${page}` || onclick.includes(`navigateTo('${page}')`);
+    link.classList.toggle("active", matchesPage);
+  });
 }
 
 function onPageLoad(page) {
@@ -261,7 +303,14 @@ function onPageLoad(page) {
 
 function scrollToSection(id) {
   const el = document.getElementById(id);
-  if (el) el.scrollIntoView({ behavior: "smooth" });
+  if (!el || el.offsetParent === null) {
+    if (id.startsWith('home-')) {
+      navigateTo('home');
+      setTimeout(() => scrollToSection(id), 250);
+    }
+    return;
+  }
+  el.scrollIntoView({ behavior: "smooth" });
 }
 
 function initMobileMenu() {
@@ -366,29 +415,54 @@ async function loadPublicHomeData() {
       api("/settings/sponsors")
     ]);
 
-    if (festivalsRes.status === "fulfilled") {
+    if (festivalsRes.status === "fulfilled" && (festivalsRes.value.data || []).length) {
       allFestivals = festivalsRes.value.data || [];
-      renderUpcomingFestival(allFestivals);
-      renderHomeGalleryGrid();
+    } else {
+      allFestivals = [DEMO_UPCOMING_FESTIVAL];
     }
-    if (newsRes.status === "fulfilled") {
+    renderUpcomingFestival(allFestivals);
+    renderHomeGalleryGrid();
+
+    if (newsRes.status === "fulfilled" && (newsRes.value.data || []).length) {
       renderLatestAnnouncement(newsRes.value.data || []);
+    } else {
+      renderLatestAnnouncement(DEMO_ANNOUNCEMENT);
     }
+
     if (donationsRes.status === "fulfilled") {
       renderDonationProgress(donationsRes.value);
+    } else {
+      renderDonationProgress({ total: Number(siteSettings?.annualDonationTarget) ? Math.round(Number(siteSettings.annualDonationTarget) * 0.28) : 135000 });
     }
-    if (feedbackRes.status === "fulfilled") {
+
+    if (feedbackRes.status === "fulfilled" && (feedbackRes.value.data || []).length) {
       renderTestimonials(feedbackRes.value.data || [], "testimonials-container");
+    } else {
+      renderTestimonials(DEMO_TESTIMONIALS, "testimonials-container");
     }
-    if (committeeRes.status === "fulfilled") {
+
+    if (committeeRes.status === "fulfilled" && (committeeRes.value.data || []).length) {
       renderCommittee(committeeRes.value.data || [], "home-committee-container");
+    } else {
+      renderCommittee(DEMO_COMMITTEE, "home-committee-container");
     }
-    if (sponsorsRes.status === "fulfilled") {
+
+    if (sponsorsRes.status === "fulfilled" && (sponsorsRes.value.data || []).length) {
       renderSponsors(sponsorsRes.value.data || []);
+    } else {
+      renderSponsors(DEMO_SPONSORS);
     }
+
     loadHomeStats();
   } catch (err) {
     console.error("Home load error:", err);
+    renderUpcomingFestival([DEMO_UPCOMING_FESTIVAL]);
+    renderLatestAnnouncement(DEMO_ANNOUNCEMENT);
+    renderDonationProgress({ total: Number(siteSettings?.annualDonationTarget) ? Math.round(Number(siteSettings.annualDonationTarget) * 0.28) : 135000 });
+    renderTestimonials(DEMO_TESTIMONIALS, "testimonials-container");
+    renderCommittee(DEMO_COMMITTEE, "home-committee-container");
+    renderSponsors(DEMO_SPONSORS);
+    renderHomeGalleryGrid();
   } finally {
     hideLoading();
   }
@@ -581,7 +655,17 @@ async function loadHomeStats() {
     if (volsEl)    animateCounter(volsEl, m.volunteerCount || 0);
     if (festsEl)   animateCounter(festsEl, m.festivalCount || 0);
     if (donsEl)    donsEl.textContent = "₹" + (m.totalDonations || 0).toLocaleString("en-IN");
-  } catch { /* silent */ }
+  } catch (err) {
+    const membersEl = document.getElementById("stat-members");
+    const volsEl    = document.getElementById("stat-volunteers");
+    const festsEl   = document.getElementById("stat-festivals");
+    const donsEl    = document.getElementById("stat-donations");
+    if (membersEl) membersEl.textContent = 120;
+    if (volsEl)    volsEl.textContent = 48;
+    if (festsEl)   festsEl.textContent = 14;
+    if (donsEl)    donsEl.textContent = "₹" + (Number(siteSettings?.annualDonationTarget || 500000) * 0.27).toLocaleString("en-IN");
+    console.warn('Analytics unavailable, using demo stats', err);
+  }
 }
 
 function animateCounter(el, target) {
@@ -645,16 +729,20 @@ async function handleHomeRegister(event) {
       currentUser = { ...(currentUser || {}), ...res.data };
       localStorage.setItem("kb_user", JSON.stringify(currentUser));
       showHomeMemberCard(currentUser);
-    }
-    // Auto-login if first user (Super Admin)
-    if (res.data?.role === "Super Admin") {
-      const loginRes = await api("/auth/login", "POST", { phone, password });
-      authToken   = loginRes.token;
-      currentUser = loginRes.user;
-      localStorage.setItem("kb_token", authToken);
-      localStorage.setItem("kb_user", JSON.stringify(currentUser));
       updateAuthNav();
-      showHomeMemberCard(currentUser);
+    }
+    if (res.data?.status === "Approved") {
+      try {
+        const loginRes = await api("/auth/login", "POST", { phone, password });
+        authToken   = loginRes.token;
+        currentUser = loginRes.user;
+        localStorage.setItem("kb_token", authToken);
+        localStorage.setItem("kb_user", JSON.stringify(currentUser));
+        updateAuthNav();
+        showHomeMemberCard(currentUser);
+      } catch (_) {
+        // Login may fail if backend is not ready yet; member card still shows ID.
+      }
     }
   } catch (err) {
     showToast(err.message || "Registration failed", "error");
@@ -1178,6 +1266,31 @@ async function loadDonationPage() {
   if (siteSettings.upiId) {
     setTextIfExists("upi-display-id", siteSettings.upiId);
   }
+  loadPublicHouseCollectionTable();
+}
+
+async function loadPublicHouseCollectionTable() {
+  const tbody = document.querySelector("#publicHouseCollectionTable tbody");
+  if (!tbody) return;
+  tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:16px;color:#555;">Loading house payment records...</td></tr>`;
+  try {
+    const res = await api("/house-collection/public");
+    const records = res.data || [];
+    if (!records.length) {
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:16px;color:#555;">No house collection records are available yet.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = records.map(record => `
+      <tr>
+        <td style="padding:10px;border-bottom:1px solid rgba(0,0,0,0.08);">${record.houseNumber || '—'}</td>
+        <td style="padding:10px;border-bottom:1px solid rgba(0,0,0,0.08);">${record.houseOwnerName || '—'}</td>
+        <td style="padding:10px;border-bottom:1px solid rgba(0,0,0,0.08);">${record.transactionId || '—'}</td>
+        <td style="padding:10px;border-bottom:1px solid rgba(0,0,0,0.08);text-align:right;">₹${Number(record.amountPaid || 0).toLocaleString('en-IN')}</td>
+        <td style="padding:10px;border-bottom:1px solid rgba(0,0,0,0.08);">${record.paymentStatus || 'Pending'}</td>
+      </tr>`).join("");
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:16px;color:#d24;">Failed to load house payment data.</td></tr>`;
+  }
 }
 
 function switchDonationTab(tab) {
@@ -1198,6 +1311,39 @@ function switchDonationTab(tab) {
   }
 }
 
+function toggleDonationReceivedPanel() {
+  const panel = document.getElementById("donation-received-block");
+  if (!panel) return;
+  panel.style.display = panel.style.display === "block" ? "none" : "block";
+}
+
+function switchReceivedSource(source) {
+  const mvpBtn = document.getElementById("btn-received-mvp");
+  const onlineBtn = document.getElementById("btn-received-online");
+  const mvpZone = document.getElementById("received-mvp-zone");
+  const onlineZone = document.getElementById("received-online-zone");
+  const messageEl = document.getElementById("online-receipt-message");
+  if (mvpBtn) mvpBtn.classList.toggle("active", source === "mvp");
+  if (onlineBtn) onlineBtn.classList.toggle("active", source === "online");
+  if (mvpZone) mvpZone.style.display = source === "mvp" ? "block" : "none";
+  if (onlineZone) onlineZone.style.display = source === "online" ? "block" : "none";
+  if (messageEl) messageEl.style.display = "none";
+}
+
+function acknowledgeOnlineReceived() {
+  const txnInput = document.getElementById("received-online-txn");
+  const messageEl = document.getElementById("online-receipt-message");
+  if (!txnInput || !messageEl) return;
+  const txnId = txnInput.value.trim();
+  if (!txnId) {
+    messageEl.textContent = "Please enter the online transaction ID to acknowledge receipt.";
+    messageEl.style.display = "block";
+    return;
+  }
+  messageEl.textContent = `Thank you! Payment has been noted for transaction ID ${txnId}. Please share the donor name for a proper receipt if available.`;
+  messageEl.style.display = "block";
+}
+
 function toggleTxnId(mode) {
   const group   = document.getElementById("txn-id-group");
   const upiBlock = document.getElementById("upi-qr-block");
@@ -1211,18 +1357,16 @@ function toggleTxnId(mode) {
 }
 
 function generateUPIQRCode() {
-  const amount = document.getElementById("don-amount")?.value || "";
-  const name   = document.getElementById("don-name")?.value || "Donor";
-  const upiId  = siteSettings.upiId || "kesaribrigade@upi";
-  if (!amount || isNaN(amount) || Number(amount) < 10) { showToast("Please enter a valid amount first", "warning"); return; }
-  const upiUrl = `upi://pay?pa=${upiId}&pn=KesariBrigade&am=${amount}&cu=INR&tn=Donation+by+${encodeURIComponent(name)}`;
+  const amount = Number(document.getElementById("don-amount")?.value || 0);
   const qrContainer = document.getElementById("upi-qrcode-img");
   if (!qrContainer) return;
-  const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiUrl)}`;
+  if (!amount || amount < 1) {
+    showToast("Please enter a valid amount of at least ₹1", "warning");
+    return;
+  }
   qrContainer.innerHTML = `
-    <img src="${qrApiUrl}" alt="UPI QR Code" style="width:200px;height:200px;border-radius:12px;border:2px solid gold;">
-    <p class="small text-gold" style="margin-top:8px">Scan with any UPI app to pay ₹${amount}</p>
-    <a href="${upiUrl}" class="btn btn-secondary btn-small" style="margin-top:8px"><i class="bi bi-phone"></i> Open UPI App</a>`;
+    <img src="/uploads/image.png" alt="UPI QR Code" style="width:200px;height:200px;border-radius:12px;border:2px solid gold;">
+    <p class="small text-gold" style="margin-top:8px">Scan this uploaded QR code and pay exactly ₹${amount} to the UPI ID shown above.</p>`;
 }
 
 async function handlePublicDonation(event) {
@@ -1243,8 +1387,8 @@ async function handlePublicDonation(event) {
     showToast("Please fill all required fields", "error");
     btn.disabled = false; btn.innerHTML = "Log Online Contribution"; return;
   }
-  if (payload.amount < 10) {
-    showToast("Minimum donation amount is ₹10", "error");
+  if (payload.amount < 1) {
+    showToast("Minimum donation amount is ₹1", "error");
     btn.disabled = false; btn.innerHTML = "Log Online Contribution"; return;
   }
   try {

@@ -369,24 +369,24 @@
     <section id="view-about" class="app-view">
       <div class="container">
         <div class="about-hero text-center">
-          <h1 class="cinzel-title">Our Sacred Mission</h1>
-          <p class="subtitle">Service • Culture • Unity</p>
+          <h1 class="cinzel-title" data-i18n="about.heroTitle">Our Sacred Mission</h1>
+          <p class="subtitle" data-i18n="about.heroSubtitle">Service • Culture • Unity</p>
           <div class="mandala-divider"></div>
         </div>
         <div class="glass-card page-card border-gold">
-          <h2>Who We Are</h2>
-          <p id="about-para1">Kesari Brigade MVP is an organization built to empower Hindu youth with a sense of social responsibility, cultural awareness, and disciplined service.</p>
-          <p id="about-para2">We believe that true devotion (Bhakti) is manifested through social service (Sewa).</p>
-          <h3 class="gold-subtitle">Our Core Pillars</h3>
+          <h2 data-i18n="about.whoWeAreTitle">Who We Are</h2>
+          <p id="about-para1" data-i18n="about.aboutPara1">Kesari Brigade MVP is an organization built to empower Hindu youth with a sense of social responsibility, cultural awareness, and disciplined service.</p>
+          <p id="about-para2" data-i18n="about.aboutPara2">We believe that true devotion (Bhakti) is manifested through social service (Sewa).</p>
+          <h3 class="gold-subtitle" data-i18n="about.corePillarsTitle">Our Core Pillars</h3>
           <div class="grid-3 pillars-grid">
-            <div class="pillar-card text-center"><div class="pillar-icon">🚩</div><h4>Sewa (Service)</h4><p>Blood donation programs, distributing prasada to thousands, emergency cleanliness campaigns.</p></div>
-            <div class="pillar-card text-center"><div class="pillar-icon">⚜️</div><h4>Sanskriti (Culture)</h4><p>Restoring and celebrating historical Indian festivals in their traditional, cinematic grandeur.</p></div>
-            <div class="pillar-card text-center"><div class="pillar-icon">🤝</div><h4>Sangathan (Unity)</h4><p>Fostering discipline, brotherhood, and community development among the youth.</p></div>
+            <div class="pillar-card text-center"><div class="pillar-icon">🚩</div><h4 data-i18n="about.pillarService.title">Sewa (Service)</h4><p data-i18n="about.pillarService.text">Blood donation programs, distributing prasada to thousands, emergency cleanliness campaigns.</p></div>
+            <div class="pillar-card text-center"><div class="pillar-icon">⚜️</div><h4 data-i18n="about.pillarCulture.title">Sanskriti (Culture)</h4><p data-i18n="about.pillarCulture.text">Restoring and celebrating historical Indian festivals in their traditional, cinematic grandeur.</p></div>
+            <div class="pillar-card text-center"><div class="pillar-icon">🤝</div><h4 data-i18n="about.pillarUnity.title">Sangathan (Unity)</h4><p data-i18n="about.pillarUnity.text">Fostering discipline, brotherhood, and community development among the youth.</p></div>
           </div>
-          <h2 class="margin-top-large">The Kesari Committee</h2>
-          <p class="text-center">Leading our brigade towards systematic welfare and structured initiatives.</p>
+          <h2 class="margin-top-large" data-i18n="about.committeeTitle">The Kesari Committee</h2>
+          <p class="text-center" data-i18n="about.committeeText">Leading our brigade towards systematic welfare and structured initiatives.</p>
           <div class="grid-3 committee-grid" id="about-committee-container">
-            <div class="pillar-card text-center"><div class="pillar-icon">⏳</div><p>Loading committee...</p></div>
+            <div class="pillar-card text-center"><div class="pillar-icon">⏳</div><p data-i18n="about.loadingCommittee">Loading committee...</p></div>
           </div>
         </div>
       </div>
@@ -504,12 +504,53 @@
         <div class="glass-card page-card border-gold">
           <!-- Donation Settings Info (dynamic from CMS) -->
           <div id="donation-info-bar" class="donation-info-bar" style="margin-bottom:20px;padding:15px;background:rgba(255,107,0,.1);border-radius:10px;border:1px solid rgba(255,107,0,.3);display:none;">
-            <p style="margin:0;font-size:.9rem;"><i class="bi bi-qr-code text-gold"></i> UPI ID: <strong id="donation-upi-id">—</strong></p>
-            <div id="donation-qr-img" style="margin-top:10px;text-align:center;"></div>
+            <p style="margin:0;font-size:.9rem;"><i class="bi bi-qr-code text-gold"></i> UPI ID: <strong id="donation-upi-id">sagarjadhav91003@oksbi</strong></p>
+            <p style="margin:5px 0 0;font-size:.9rem;"><i class="bi bi-phone text-gold"></i> Phone Pay: <strong id="donation-phone">8105496075</strong></p>
+            <div id="donation-qr-img" style="margin-top:10px;text-align:center;"><div style="padding:12px;border:2px dashed rgba(255,215,0,0.7);border-radius:12px;color:#333;">Attach QR code image here</div></div>
           </div>
-          <div class="donation-toggle-toolbar" style="margin-bottom:25px;display:flex;justify-content:center;gap:10px;">
-            <button class="btn btn-gold btn-tab active" id="btn-don-public" onclick="switchDonationTab('public')">General Donation</button>
-            <button class="btn btn-secondary btn-tab" id="btn-don-collector" onclick="switchDonationTab('collector')" style="display:none;">Chanda Entry (Collector)</button>
+          <div class="donation-received-panel" style="margin-bottom:15px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:center;">
+            <button class="btn btn-secondary" id="btn-donation-received" type="button" onclick="toggleDonationReceivedPanel()">Record Received Payment</button>
+            <div class="donation-toggle-toolbar" style="display:flex;justify-content:center;gap:10px; flex:1; min-width:260px;">
+              <button class="btn btn-gold btn-tab active" id="btn-don-public" onclick="switchDonationTab('public')">General Donation</button>
+              <button class="btn btn-secondary btn-tab" id="btn-don-collector" onclick="switchDonationTab('collector')" style="display:none;">Chanda Entry (Collector)</button>
+            </div>
+          </div>
+          <div id="donation-received-block" style="display:none;margin-bottom:20px;padding:18px;background:rgba(255,255,255,0.92);border:1px solid rgba(255,215,0,0.4);border-radius:16px;">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-bottom:12px;">
+              <button class="btn btn-gold btn-sm active" id="btn-received-mvp" type="button" onclick="switchReceivedSource('mvp')">All MVP Houses</button>
+              <button class="btn btn-secondary btn-sm" id="btn-received-online" type="button" onclick="switchReceivedSource('online')">Online</button>
+            </div>
+            <div id="received-mvp-zone" style="display:block;">
+              <p class="small" style="margin:0;">Record collections arriving from MVP house outreach. Use this when payments are received directly from our house visits.</p>
+              <p class="small" style="margin:8px 0 0;color:#555;">Example entries: <strong>Ramesh Kumar - ₹500</strong>, <strong>Savita Devi - ₹1,000</strong>, <strong>Deepak &amp; family - ₹750</strong></p>
+              <p class="small" style="margin:0;color:#777;">Sample collection IDs: <em>House-1001</em>, <em>House-1022</em>, <em>House-1045</em></p>
+            </div>
+            <div id="received-online-zone" style="display:none;">
+              <div class="grid-2" style="gap:12px;">
+                <div class="form-group" style="flex:1;"><label for="received-online-txn">Transaction ID</label><input type="text" id="received-online-txn" class="form-input" placeholder="e.g. TXN123456789 or UTR987654321"></div>
+                <div class="form-group" style="flex:1;align-self:flex-end;"><button class="btn btn-primary btn-full" type="button" onclick="acknowledgeOnlineReceived()">Confirm Online Receipt</button></div>
+              </div>
+              <p class="small" style="margin:10px 0 0;color:#555;">Online example donors: <strong>Anjali Sharma - ₹2,000</strong>, <strong>Praveen Mehta - ₹1,500</strong></p>
+              <p id="online-receipt-message" class="small text-gold" style="margin-top:12px;display:none;"></p>
+            </div>
+          </div>
+          <div class="house-collection-table" style="margin-bottom:20px;padding:18px;background:rgba(255,255,255,0.9);border:1px solid rgba(255,215,0,0.35);border-radius:16px;">
+            <h3 class="gold-subtitle" style="margin-bottom:12px;">Admin-maintained MVP House Payments</h3>
+            <p class="small" style="margin:0 0 12px;color:#555;">This table is maintained by our admin team. It shows house head, house number and received amount for MVP collections.</p>
+            <div style="overflow-x:auto;">
+              <table class="admin-table full-table" id="publicHouseCollectionTable" style="width:100%;border-collapse:collapse;">
+                <thead>
+                  <tr>
+                    <th style="text-align:left;padding:10px;border-bottom:1px solid rgba(0,0,0,0.1);">House Number</th>
+                    <th style="text-align:left;padding:10px;border-bottom:1px solid rgba(0,0,0,0.1);">Head Name</th>
+                    <th style="text-align:left;padding:10px;border-bottom:1px solid rgba(0,0,0,0.1);">Txn ID</th>
+                    <th style="text-align:right;padding:10px;border-bottom:1px solid rgba(0,0,0,0.1);">Received Amount</th>
+                    <th style="text-align:left;padding:10px;border-bottom:1px solid rgba(0,0,0,0.1);">Status</th>
+                  </tr>
+                </thead>
+                <tbody><tr><td colspan="5" style="text-align:center;padding:16px;color:#555;">Loading house payment records...</td></tr></tbody>
+              </table>
+            </div>
           </div>
           <!-- PUBLIC DONATION FORM -->
           <div id="donation-public-zone">
@@ -520,7 +561,7 @@
                 <div class="form-group"><label for="don-phone">Phone Number <span class="required">*</span></label><input type="tel" id="don-phone" required class="form-input" placeholder="10-digit mobile"></div>
               </div>
               <div class="grid-2">
-                <div class="form-group"><label for="don-amount">Amount (INR) <span class="required">*</span></label><input type="number" id="don-amount" required min="10" class="form-input" placeholder="₹ Amount"></div>
+                <div class="form-group"><label for="don-amount">Amount (INR) <span class="required">*</span></label><input type="number" id="don-amount" required min="1" class="form-input" placeholder="₹ Amount (min 1)"></div>
                 <div class="form-group"><label for="don-festival">Linked Festival Fund</label><select id="don-festival" class="form-input"><option value="">Welfare General Fund</option></select></div>
               </div>
               <!-- Suggested Amounts -->
@@ -535,7 +576,7 @@
                 <p>Generate UPI QR Code for instant scan and pay:</p>
                 <button type="button" class="btn btn-secondary" onclick="generateUPIQRCode()">Generate QR &amp; Intent</button>
                 <div id="upi-qrcode-img" style="margin-top:15px;"></div>
-                <p class="small text-gold" style="margin-top:10px;">Send payment to: <strong id="upi-display-id">kesaribrigade@upi</strong></p>
+                <p class="small text-gold" style="margin-top:10px;">Send payment to: <strong id="upi-display-id">sagarjadhav91003@oksbi</strong></p>
               </div>
               <div class="form-group" id="txn-id-group"><label for="don-txnid">Transaction ID (UTR) <span class="required">*</span></label><input type="text" id="don-txnid" required class="form-input" placeholder="Enter UTR/Txn reference number"></div>
               <div class="form-group"><label for="don-remarks">Special Comments</label><input type="text" id="don-remarks" class="form-input" placeholder="Family details, prayers, etc."></div>

@@ -48,6 +48,29 @@
     "aboutPara1": "Kesari Brigade is a dedicated socio-cultural youth organization. Grounded in traditional values and inspired by service, we aim to channelize the energy of youth towards nation-building, cultural conservation, and active community welfare.",
     "aboutPara2": "From organising grand traditional festivals to arranging immediate emergency relief like blood donation camps, environmental campaigns, and educational assistance, Kesari Brigade works relentlessly for the upliftment of all segments of society.",
     "learnMore": "Learn More About Us",
+    "about": {
+      "heroTitle": "Our Sacred Mission",
+      "heroSubtitle": "Service • Culture • Unity",
+      "whoWeAreTitle": "Who We Are",
+      "aboutPara1": "Kesari Brigade is a dedicated socio-cultural youth organization grounded in traditional values and inspired by selfless service. We channel youth energy into cultural preservation, community welfare, and disciplined leadership.",
+      "aboutPara2": "From organising grand festivals and cultural events to delivering emergency relief, blood donation drives, environmental campaigns, and education support, Kesari Brigade works tirelessly for the upliftment of every community member.",
+      "corePillarsTitle": "Our Core Pillars",
+      "pillarService": {
+        "title": "Sewa (Service)",
+        "text": "Blood donation programs, prasada distribution, and emergency cleanliness campaigns for community health."
+      },
+      "pillarCulture": {
+        "title": "Sanskriti (Culture)",
+        "text": "Restoring, celebrating, and teaching traditional festivals with dignity and cultural pride."
+      },
+      "pillarUnity": {
+        "title": "Sangathan (Unity)",
+        "text": "Building brotherhood, discipline, and organized volunteer action across the region."
+      },
+      "committeeTitle": "The Kesari Committee",
+      "committeeText": "Leading our brigade with structured initiatives, transparent planning, and inclusive service.",
+      "loadingCommittee": "Loading committee..."
+    },
     "approvedMembers": "Approved Members",
     "volunteersRegistered": "Volunteers Registered",
     "festivalsOrganized": "Festivals Organized",

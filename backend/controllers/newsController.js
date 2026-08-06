@@ -1,4 +1,5 @@
-const { query } = require('../config/db');
+const { query, isMongoConnected } = require('../config/db');
+const { fallbackNews } = require('../utils/mockStore');
 
 const logAction = async (userId, action, details, req) => {
   try {
@@ -14,6 +15,31 @@ const logAction = async (userId, action, details, req) => {
 // @access  Public
 exports.getNews = async (req, res) => {
   try {
+    if (!isMongoConnected()) {
+      let data = [...fallbackNews];
+      const { category, search, limit } = req.query;
+
+      if (category) {
+        data = data.filter((item) => item.category === category);
+      }
+
+      if (search) {
+        const term = search.toLowerCase();
+        data = data.filter((item) =>
+          item.title.toLowerCase().includes(term) ||
+          item.content.toLowerCase().includes(term)
+        );
+      }
+
+      data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+      if (limit) {
+        data = data.slice(0, Number(limit));
+      }
+
+      return res.json({ success: true, count: data.length, data });
+    }
+
     const { category, search } = req.query;
     let sql = 'SELECT * FROM news WHERE 1=1';
     const params = [];

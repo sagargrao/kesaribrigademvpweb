@@ -203,6 +203,7 @@ const { query, endDB } = require('../config/db');
       festival VARCHAR(150),
       collection_target DECIMAL(12,2) DEFAULT 0.00,
       amount_paid DECIMAL(12,2) DEFAULT 0.00,
+      transaction_id VARCHAR(150),
       balance_amount DECIMAL(12,2) DEFAULT 0.00,
       payment_date DATE,
       collector_name VARCHAR(150),

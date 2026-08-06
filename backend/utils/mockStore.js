@@ -156,7 +156,31 @@ const fallbackAlbums = [
   }
 ];
 
-const fallbackUsers = [];
+const fallbackUsers = [
+  {
+    _id: 'seed-admin-1',
+    id: 'seed-admin-1',
+    name: 'Admin Demo',
+    password: '123456',
+    photo: '',
+    dob: '1990-01-01',
+    gender: 'Male',
+    phone: '9999999999',
+    email: '',
+    address: 'Demo Office',
+    occupation: 'Administrator',
+    bloodGroup: 'O+',
+    emergencyContact: '',
+    aadhaar: '',
+    interests: [],
+    skills: [],
+    role: 'Super Admin',
+    status: 'Approved',
+    memberId: 'KBMVP-000001',
+    qrCodeUrl: '',
+    createdAt: new Date().toISOString(),
+  }
+];
 const fallbackVolunteers = [];
 
 const isMockMode = () => mongoose.connection.readyState !== 1;
