@@ -61,7 +61,7 @@ const ALL_VIEWS = [
   "news","dashboard","donation","feedback","contact"
 ];
 
-const DEFAULT_MAP_EMBED_URL = 'https://maps.google.com/maps?q=Mudalavittalapura+Holehonnuru+Ward+No+06+Karnataka+India&output=embed';
+const DEFAULT_MAP_EMBED_URL = 'https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d15513.186449680354!2d75.7130725!3d13.985974!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3bbbad9cc5f84cb9%3A0x4231f651ca15cb0b!2sRanganathaSwamy%20Temple%2C%20Holehonnuru%2C%20Karnataka!5e0!3m2!1sen!2sin!4v0000000000000';
 
 /* =====================================================
    BOOT
