@@ -51,11 +51,6 @@ const DEMO_TESTIMONIALS = [
   { _id: 'demo-fb-1', content: 'The Kesari Brigade event was inspiring and beautifully organized. Proud to be part of it!', rating: 5, name: 'Ravi', type: 'Volunteer', isAnonymous: false },
   { _id: 'demo-fb-2', content: 'I donated for the community fund and felt the transparency of the team. Excellent work!', rating: 5, name: 'Ananya', type: 'Donor', isAnonymous: false }
 ];
-const DEMO_COMMITTEE = [
-  { _id: 'demo-cm-1', name: 'President', role: 'President', photo: '', phone: '', email: '', bio: 'Leading the Brigade with vision and discipline.', order: 1, isActive: true },
-  { _id: 'demo-cm-2', name: 'Secretary', role: 'General Secretary', photo: '', phone: '', email: '', bio: 'Coordinating programs, volunteers, and community outreach.', order: 2, isActive: true },
-  { _id: 'demo-cm-3', name: 'Treasurer', role: 'Finance Lead', photo: '', phone: '', email: '', bio: 'Managing donations, collections, and transparent disbursements.', order: 3, isActive: true }
-];
 const DEMO_SPONSORS = [
   { _id: 'demo-sp-1', name: 'Kesari Patrons', logo: '', tier: 'Community', website: '' }
 ];
@@ -65,6 +60,8 @@ const ALL_VIEWS = [
   "home","about","festivals","festival-detail","gallery",
   "news","dashboard","donation","feedback","contact"
 ];
+
+const DEFAULT_MAP_EMBED_URL = 'https://maps.google.com/maps?q=Mudalavittalapura+Holehonnuru+Ward+No+06+Karnataka+India&output=embed';
 
 /* =====================================================
    BOOT
@@ -92,12 +89,15 @@ async function loadSiteSettings() {
   try {
     const res = await api("/settings/public");
     siteSettings = res.data || {};
-    applySiteSettings();
-  } catch { siteSettings = {}; }
+  } catch {
+    siteSettings = { mapEmbedUrl: DEFAULT_MAP_EMBED_URL };
+  }
+  applySiteSettings();
 }
 
 function applySiteSettings() {
   const s = siteSettings;
+  const mapUrl = s.mapEmbedUrl || DEFAULT_MAP_EMBED_URL;
   // Brand
   if (s.siteTitle) {
     document.title = s.siteTitle + " - Official Community Portal";
@@ -126,15 +126,13 @@ function applySiteSettings() {
   if (s.contactEmail)   setTextIfExists("footer-email", s.contactEmail);
   if (s.whatsappNumber) {
     const wa = document.getElementById("contact-whatsapp");
-    if (wa) { wa.href = `https://wa.me/${s.whatsappNumber}`; }
+    if (wa) { wa.href = s.whatsappNumber.startsWith('http') ? s.whatsappNumber : `https://wa.me/${s.whatsappNumber}`; }
   }
   // Map
-  if (s.mapEmbedUrl) {
-    const maps = document.querySelectorAll("#contact-map-embed, #f-detail-map");
-    maps.forEach(m => { if (m && !m.src) m.src = s.mapEmbedUrl; });
-    const mapEl = document.getElementById("contact-map-embed");
-    if (mapEl) mapEl.src = s.mapEmbedUrl;
-  }
+  const maps = document.querySelectorAll("#contact-map-embed, #f-detail-map");
+  maps.forEach(m => { if (m && !m.src) m.src = mapUrl; });
+  const mapEl = document.getElementById("contact-map-embed");
+  if (mapEl) mapEl.src = mapUrl;
   // Social links
   const sl = s.socialLinks || {};
   const socialMap = {
@@ -193,6 +191,32 @@ function setDonationAmount(amount) {
   });
 }
 
+function setAuthSession(token, user) {
+  authToken = token || authToken || localStorage.getItem("kb_token");
+  if (authToken) {
+    localStorage.setItem("kb_token", authToken);
+  }
+  if (user) {
+    currentUser = user;
+    localStorage.setItem("kb_user", JSON.stringify(currentUser));
+  }
+  updateAuthNav();
+}
+
+function clearAuthSession() {
+  currentUser = null;
+  authToken = null;
+  localStorage.removeItem("kb_token");
+  localStorage.removeItem("kb_user");
+  updateAuthNav();
+  const card = document.getElementById("home-member-card");
+  if (card) card.style.display = "none";
+  const loginSection = document.getElementById("home-login-section");
+  if (loginSection) {
+    loginSection.querySelectorAll(".auth-dual-grid").forEach(f => { f.style.display = "block"; });
+  }
+}
+
 /* =====================================================
    SPLASH SCREEN
 ===================================================== */
@@ -236,7 +260,11 @@ function showToast(message, type = "success") {
 ===================================================== */
 async function api(endpoint, method = "GET", body = null) {
   const options = { method, headers: {} };
-  if (authToken) options.headers["Authorization"] = "Bearer " + authToken;
+  const activeToken = authToken || localStorage.getItem("kb_token");
+  if (activeToken) {
+    authToken = activeToken;
+    options.headers["Authorization"] = "Bearer " + activeToken;
+  }
   if (body && !(body instanceof FormData)) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
@@ -245,8 +273,14 @@ async function api(endpoint, method = "GET", body = null) {
   }
   try {
     const res = await fetch(API_URL + endpoint, options);
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || "Request failed");
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      if ([401, 403].includes(res.status) && !endpoint.startsWith("/auth/")) {
+        clearAuthSession();
+        throw new Error("Session expired or access denied. Please login again.");
+      }
+      throw new Error(data?.message || data?.error || "Request failed");
+    }
     return data;
   } catch (err) { throw err; }
 }
@@ -406,12 +440,11 @@ function initLangSwitcher() {
 async function loadPublicHomeData() {
   showLoading();
   try {
-    const [festivalsRes, newsRes, donationsRes, feedbackRes, committeeRes, sponsorsRes] = await Promise.allSettled([
+    const [festivalsRes, newsRes, donationsRes, feedbackRes, sponsorsRes] = await Promise.allSettled([
       api("/festivals"),
       api("/news?limit=3"),
       api("/donations/public"),
       api("/feedback"),
-      api("/settings/committee"),
       api("/settings/sponsors")
     ]);
 
@@ -441,12 +474,6 @@ async function loadPublicHomeData() {
       renderTestimonials(DEMO_TESTIMONIALS, "testimonials-container");
     }
 
-    if (committeeRes.status === "fulfilled" && (committeeRes.value.data || []).length) {
-      renderCommittee(committeeRes.value.data || [], "home-committee-container");
-    } else {
-      renderCommittee(DEMO_COMMITTEE, "home-committee-container");
-    }
-
     if (sponsorsRes.status === "fulfilled" && (sponsorsRes.value.data || []).length) {
       renderSponsors(sponsorsRes.value.data || []);
     } else {
@@ -460,7 +487,6 @@ async function loadPublicHomeData() {
     renderLatestAnnouncement(DEMO_ANNOUNCEMENT);
     renderDonationProgress({ total: Number(siteSettings?.annualDonationTarget) ? Math.round(Number(siteSettings.annualDonationTarget) * 0.28) : 135000 });
     renderTestimonials(DEMO_TESTIMONIALS, "testimonials-container");
-    renderCommittee(DEMO_COMMITTEE, "home-committee-container");
     renderSponsors(DEMO_SPONSORS);
     renderHomeGalleryGrid();
   } finally {
@@ -587,28 +613,6 @@ function renderSponsors(sponsors) {
     </div>`).join("");
 }
 
-/* ── Committee ── */
-function renderCommittee(members, containerId) {
-  const container = document.getElementById(containerId);
-  if (!container) return;
-  if (!members.length) {
-    container.innerHTML = `
-      <div class="pillar-card text-center"><div class="pillar-icon">👑</div><h4>President</h4><p>Organizational leadership and community relations.</p></div>
-      <div class="pillar-card text-center"><div class="pillar-icon">⚙️</div><h4>Secretary</h4><p>Administrative coordination and documentation.</p></div>
-      <div class="pillar-card text-center"><div class="pillar-icon">💰</div><h4>Finance Head</h4><p>Donation tracking, budgeting and financial reporting.</p></div>`;
-    return;
-  }
-  container.innerHTML = members.map(m => `
-    <div class="pillar-card text-center">
-      ${m.photo
-        ? `<img src="${m.photo}" alt="${m.name}" class="member-photo-circle" loading="lazy">`
-        : `<div class="member-photo-placeholder">${m.name[0] || "👤"}</div>`}
-      <h4>${m.name}</h4>
-      <span class="member-role-tag">${m.role}</span>
-      ${m.bio ? `<p style="font-size:.85rem;opacity:.7;margin-top:6px;">${m.bio}</p>` : ""}
-      ${m.phone ? `<p class="small" style="color:var(--gold);margin-top:4px;"><i class="bi bi-telephone"></i> ${m.phone}</p>` : ""}
-    </div>`).join("");
-}
 
 /* ── Testimonials ── */
 function renderTestimonials(feedback, containerId = "testimonials-container") {
@@ -690,14 +694,9 @@ async function handleHomeLogin(event) {
   const password = document.getElementById("home-login-password").value;
   try {
     const res = await api("/auth/login", "POST", { phone, password });
-    authToken   = res.token;
-    currentUser = res.user;
-    localStorage.setItem("kb_token", authToken);
-    localStorage.setItem("kb_user", JSON.stringify(currentUser));
+    setAuthSession(res.token, res.user);
     showToast(`Welcome back, ${currentUser.name}! 🚩`, "success");
-    updateAuthNav();
     showHomeMemberCard(currentUser);
-    // Clear login form
     event.target.reset();
   } catch (err) {
     showToast(err.message || "Login failed. Check your credentials.", "error");
@@ -725,7 +724,10 @@ async function handleHomeRegister(event) {
     const res = await api("/auth/register", "POST", { name, phone, password });
     showToast(res.message || "Registration successful. Your member ID is ready.", "success");
     event.target.reset();
-    if (res.data) {
+    if (res.token) {
+      setAuthSession(res.token, res.user || res.data);
+      showHomeMemberCard(currentUser);
+    } else if (res.data) {
       currentUser = { ...(currentUser || {}), ...res.data };
       localStorage.setItem("kb_user", JSON.stringify(currentUser));
       showHomeMemberCard(currentUser);
@@ -734,11 +736,7 @@ async function handleHomeRegister(event) {
     if (res.data?.status === "Approved") {
       try {
         const loginRes = await api("/auth/login", "POST", { phone, password });
-        authToken   = loginRes.token;
-        currentUser = loginRes.user;
-        localStorage.setItem("kb_token", authToken);
-        localStorage.setItem("kb_user", JSON.stringify(currentUser));
-        updateAuthNav();
+        setAuthSession(loginRes.token, loginRes.user);
         showHomeMemberCard(currentUser);
       } catch (_) {
         // Login may fail if backend is not ready yet; member card still shows ID.
@@ -797,15 +795,21 @@ function updateAuthNav() {
 
 async function restoreSession() {
   const savedUser = localStorage.getItem("kb_user");
+  const savedToken = localStorage.getItem("kb_token");
+  if (!savedToken) {
+    clearAuthSession();
+    return;
+  }
   if (savedUser) {
     try {
       currentUser = JSON.parse(savedUser);
+      authToken = savedToken;
       const res = await api("/auth/profile");
       if (res.success) {
         currentUser = res.data;
         localStorage.setItem("kb_user", JSON.stringify(currentUser));
       }
-    } catch { logoutUser(); }
+    } catch { clearAuthSession(); }
   }
 }
 
@@ -1181,11 +1185,6 @@ async function loadAboutPage() {
   // Update about text from CMS
   if (siteSettings.aboutPara1) setTextIfExists("about-para1", siteSettings.aboutPara1);
   if (siteSettings.aboutPara2) setTextIfExists("about-para2", siteSettings.aboutPara2);
-  // Load committee
-  try {
-    const res = await api("/settings/committee");
-    renderCommittee(res.data || [], "about-committee-container");
-  } catch { /* silent */ }
 }
 
 /* =====================================================
@@ -1568,7 +1567,11 @@ async function handleProfileUpdate(event) {
    VOLUNTEER MODAL
 ===================================================== */
 async function openVolunteerModal() {
-  if (!currentUser) { showToast("Please login to apply as volunteer", "warning"); scrollToSection("home-login-section"); return; }
+  if (!currentUser || !authToken) {
+    showToast("Please login with an approved member account to apply as volunteer", "warning");
+    scrollToSection("home-login-section");
+    return;
+  }
   const sel = document.getElementById("vol-fest-select");
   if (sel && allFestivals.length === 0) {
     try { const res = await api("/festivals"); allFestivals = res.data || []; } catch { allFestivals = []; }
@@ -1576,8 +1579,13 @@ async function openVolunteerModal() {
   if (sel) {
     const now      = new Date();
     const upcoming = allFestivals.filter(f => new Date(f.endDate) >= now);
-    sel.innerHTML  = upcoming.length
-      ? upcoming.map(f => `<option value="${f._id}">${f.title}</option>`).join("")
+    const ganeshaOption = { _id: 'ganesha-chaturti', title: 'Ganesha Chaturti' };
+    const options = upcoming.length ? upcoming.slice() : [];
+    if (!options.some(f => f.title?.toLowerCase().includes('ganesha chaturti') || f._id === 'ganesha-chaturti')) {
+      options.unshift(ganeshaOption);
+    }
+    sel.innerHTML  = options.length
+      ? options.map(f => `<option value="${f._id}">${f.title}</option>`).join("")
       : `<option value="">No upcoming festivals</option>`;
   }
   document.getElementById("volunteerModal").style.display = "flex";
@@ -1587,6 +1595,14 @@ function closeVolunteerModal() { document.getElementById("volunteerModal").style
 async function handleVolunteerApply(event) {
   event.preventDefault();
   const btn    = event.target.querySelector("button[type=submit]");
+  if (!currentUser || !authToken) {
+    showToast("Your session has expired or you are not logged in. Please login again.", "error");
+    btn.disabled = false;
+    btn.innerHTML = "Submit Volunteer Request";
+    closeVolunteerModal();
+    scrollToSection("home-login-section");
+    return;
+  }
   btn.disabled = true; btn.innerHTML = `<span class="spinner-sm"></span> Submitting...`;
   const festivalId = document.getElementById("vol-fest-select").value;
   const category   = document.getElementById("vol-cat-select").value;

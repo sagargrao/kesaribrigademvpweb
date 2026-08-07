@@ -29,6 +29,7 @@ app.use(
         fontSrc: ["'self'", "https://fonts.gstatic.com", "https://cdn.jsdelivr.net"],
         imgSrc: ["'self'", "data:", "*"],
         connectSrc: ["'self'", "*"],
+        frameSrc: ["'self'", "https://www.google.com", "https://maps.google.com", "https://*.google.com"],
       },
     },
   })
